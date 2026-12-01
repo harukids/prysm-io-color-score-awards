@@ -1,0 +1,11 @@
+{
+  "name": "prysm-io-color-score-awards",
+  "version": "2.0.0",
+  "private": true,
+  "description": "Unofficial event ops PWA for PRYSM iO color score awards",
+  "type": "module",
+  "scripts": {
+    "test": "node js/tests/unit.mjs",
+    "start": "python3 -m http.server 8787 --bind 127.0.0.1"
+  }
+}

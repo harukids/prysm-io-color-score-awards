@@ -1,0 +1,148 @@
+<!doctype html>
+<html lang="ja">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#070b14">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="description" content="PRYSM iO COLOR SCORE AWARDS — 非公式の測定会運営ツール（端末内保存）">
+  <title>PRYSM iO COLOR SCORE AWARDS</title>
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="icon" href="icons/icon-192.png" type="image/png">
+  <link rel="apple-touch-icon" href="icons/icon-192.png">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Syne:wght@600;700;800&family=Zen+Kaku+Gothic+New:wght@400;500;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="css/app.css">
+</head>
+<body>
+  <div class="app">
+    <header class="brand">
+      <img id="logo" src="assets/logo.png" alt="PRYSM iO（差し替え可能なロゴ）" width="220" height="70">
+      <div class="prism-line" aria-hidden="true"></div>
+      <h1>COLOR SCORE AWARDS</h1>
+      <p class="lede">測定会運営ツール · 入力は iPhone · 発表は PPTX（Keynote 可）· データは端末内のみ</p>
+      <div class="badge-row">
+        <span class="pill" id="modePill">LIVE DATA</span>
+        <span class="pill" id="countPill">0 / 目安30人</span>
+        <span class="pill">非公式イベント用</span>
+      </div>
+    </header>
+
+    <nav class="tabs" role="tablist" aria-label="画面切替">
+      <button class="tab" role="tab" id="tab-input" aria-selected="true" aria-controls="panel-input" data-panel="input">INPUT</button>
+      <button class="tab" role="tab" id="tab-ranking" aria-selected="false" aria-controls="panel-ranking" data-panel="ranking">RANKING</button>
+      <button class="tab" role="tab" id="tab-analysis" aria-selected="false" aria-controls="panel-analysis" data-panel="analysis">ANALYSIS</button>
+      <button class="tab" role="tab" id="tab-presentation" aria-selected="false" aria-controls="panel-presentation" data-panel="presentation">PRESENT</button>
+    </nav>
+
+    <section class="panel active" id="panel-input" role="tabpanel" aria-labelledby="tab-input">
+      <div class="glass">
+        <h2>01 / INPUT</h2>
+        <p class="hint">iPhoneキーボードのマイクで日本語入力 →「名前とスコアを分ける」→ 内容を確認して登録。有料AI音声APIは使いません。</p>
+        <div class="input-layout">
+          <div>
+            <label for="voice">音声／テキスト（例：田中花子、840）</label>
+            <input id="voice" autocomplete="off" enterkeyhint="done" placeholder="田中花子、840">
+            <div class="btn-row">
+              <button type="button" class="btn secondary" id="parseBtn">名前とスコアを分ける</button>
+            </div>
+            <label for="name">氏名</label>
+            <input id="name" autocomplete="off" enterkeyhint="next">
+            <label for="score">カラースコア（0〜1200・整数・1人1回）</label>
+            <input id="score" type="number" inputmode="numeric" min="0" max="1200" step="1">
+            <div class="btn-row">
+              <button type="button" class="btn primary" id="saveBtn">確認して登録</button>
+              <button type="button" class="btn secondary" id="clearBtn">入力クリア</button>
+              <button type="button" class="btn secondary" id="undoBtn" disabled>元に戻す</button>
+            </div>
+            <div id="status" role="status" aria-live="polite"></div>
+          </div>
+          <div class="gauge-wrap" aria-hidden="true">
+            <svg id="gauge" viewBox="0 0 200 200"></svg>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section class="panel" id="panel-ranking" role="tabpanel" aria-labelledby="tab-ranking" hidden>
+      <div class="glass">
+        <h2>02 / RANKING</h2>
+        <p class="hint">運営者用。氏名はすべて表示されます。同点は同順位。TOP5と下位3を確認してください。</p>
+        <div class="stats-grid" id="statsGrid"></div>
+      </div>
+      <div class="glass">
+        <h2>TOP 5</h2>
+        <div class="rank-list" id="topList"></div>
+      </div>
+      <div class="glass">
+        <h2>FULL LIST</h2>
+        <div class="rank-list" id="fullList"></div>
+      </div>
+      <div class="glass">
+        <h2>LOWEST 3（運営者のみ氏名表示）</h2>
+        <div class="rank-list" id="lowList"></div>
+      </div>
+    </section>
+
+    <section class="panel" id="panel-analysis" role="tabpanel" aria-labelledby="tab-analysis" hidden>
+      <div class="glass">
+        <h2>03 / ANALYSIS · TODAY</h2>
+        <p class="hint">色帯ごとの人数と割合。プラチナはパープル内の特別表示（二重計上しません）。</p>
+        <div class="dist-grid" id="distCards"></div>
+      </div>
+      <div class="glass">
+        <h2>GLOBAL vs TODAY</h2>
+        <div id="compareChart"></div>
+      </div>
+    </section>
+
+    <section class="panel" id="panel-presentation" role="tabpanel" aria-labelledby="tab-presentation" hidden>
+      <div class="glass">
+        <h2>04 / PRESENTATION</h2>
+        <p class="hint">16:9 の編集可能な PPTX を生成します。Keynote で開けます。下位3は数値のみ（氏名なし）。</p>
+        <label for="event">イベント名</label>
+        <input id="event" value="PRYSM iO COLOR SCORE AWARDS">
+        <label for="date">開催日</label>
+        <input id="date" type="date" value="2026-12-20">
+        <label for="mode">発表形式</label>
+        <select id="mode">
+          <option value="ceremony">セレモニー（順位 → スコア → 氏名）</option>
+          <option value="simple">シンプル</option>
+        </select>
+        <label class="check"><input type="checkbox" id="consent"> 上位5名の氏名公開について了承を確認済み</label>
+        <div class="btn-row">
+          <button type="button" class="btn primary" id="exportBtn">PowerPoint を生成</button>
+        </div>
+      </div>
+      <div class="glass">
+        <h2>バックアップ（端末内／運営者用）</h2>
+        <p class="hint">個人情報を含むファイルです。共有・公開リポジトリへアップロードしないでください。</p>
+        <div class="btn-row">
+          <button type="button" class="btn secondary" id="csvBtn">CSV保存</button>
+          <button type="button" class="btn secondary" id="jsonBtn">復元用JSON保存</button>
+        </div>
+        <label for="restore">復元用JSONを読み込む（現在のデータを置換）</label>
+        <input type="file" id="restore" accept="application/json,.json">
+        <div class="btn-row">
+          <button type="button" class="btn secondary" id="demoBtn">サンプル30人で試す</button>
+          <button type="button" class="btn danger" id="resetBtn">全データ削除</button>
+        </div>
+      </div>
+    </section>
+
+    <p class="footer-note">
+      PRISM OF LIGHT コンセプトの非公式運営ツールです。公式 Nu Skin アプリではありません。
+      カラースコア以外の健康診断・疾患リスク等は扱いません。データはブラウザの端末内保存のみ。外部サーバーへ送信しません。
+      初回読み込み後はオフライン利用できます（フォントCDNはオンライン時のみ）。
+    </p>
+  </div>
+
+  <div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+  <script src="js/pptxgen.bundle.js" defer></script>
+  <script type="module" src="js/app.js"></script>
+</body>
+</html>
