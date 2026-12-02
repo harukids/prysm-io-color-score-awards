@@ -786,3 +786,61 @@
 .awards-stage .winners-list li {
   grid-template-columns: 4.2cqw 2.4cqw minmax(0, 1fr) 7cqw auto;
 }
+
+.awards-stage .custom-image-panel,
+.awards-stage .custom-text-panel {
+  position: absolute;
+  inset: 0;
+  z-index: 6;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 1.4cqw;
+  padding: 3cqw;
+  pointer-events: none;
+  opacity: 0;
+  transition: opacity 0.4s ease;
+  background: linear-gradient(180deg, rgba(5, 8, 18, 0.15), rgba(5, 8, 18, 0.45));
+}
+.awards-stage .custom-image-panel[hidden],
+.awards-stage .custom-text-panel[hidden] {
+  display: none !important;
+}
+.awards-stage .custom-image-panel.on,
+.awards-stage .custom-text-panel.on {
+  opacity: 1;
+}
+.awards-stage .custom-image-panel img {
+  max-width: 92%;
+  max-height: 86%;
+  width: auto;
+  height: auto;
+  object-fit: contain;
+  display: block;
+}
+.awards-stage .custom-text-title {
+  margin: 0;
+  font-family: Syne, "Zen Kaku Gothic New", sans-serif;
+  font-size: 5cqw;
+  font-weight: 800;
+  letter-spacing: 0.06em;
+  color: #f4f7ff;
+  text-align: center;
+}
+.awards-stage .custom-text-sub {
+  margin: 0;
+  font-size: 2.2cqw;
+  letter-spacing: 0.2em;
+  color: #c9d6ef;
+  text-align: center;
+}
+.awards-stage .custom-text-body {
+  margin: 1.5cqw 0 0;
+  max-width: 70cqw;
+  font-size: 2cqw;
+  line-height: 1.5;
+  color: #e8eef8;
+  text-align: center;
+  white-space: pre-wrap;
+}

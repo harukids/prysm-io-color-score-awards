@@ -28,6 +28,8 @@ import {
   visibleFieldCount
 } from './presentation-stats.js';
 import { buildVenueSafeState, createVenuePublisher } from './venue-channel.js';
+import { getImageObjectUrl } from './media-store.js';
+import { clearPresentationProgress, savePresentationProgress } from './presentation-storage.js';
 
 const BADGE_SRC = {
   1: 'assets/awards/badge-1.png',
@@ -150,6 +152,21 @@ export function buildAwardsSequence(snapshot, opts = {}) {
     }
     if (slide.type === 'ending') {
       seq.push({ kind: 'ending', settings: { ...(slide.settings || {}) } });
+      continue;
+    }
+    if (slide.type === 'customImage') {
+      seq.push({
+        kind: 'customImage',
+        settings: { ...(slide.settings || {}) },
+        imageId: slide.settings?.imageId || ''
+      });
+      continue;
+    }
+    if (slide.type === 'customText') {
+      seq.push({
+        kind: 'customText',
+        settings: { ...(slide.settings || {}) }
+      });
       continue;
     }
     if (slide.type === 'overview') {
@@ -337,9 +354,16 @@ export function createAwardsController({
   const distBars = q('#awardsDistBars');
   const distPlatinum = q('#awardsDistPlatinum');
   const distNote = q('#awardsDistNote');
+  const customImagePanel = q('#awardsCustomImage');
+  const customImageEl = q('#awardsCustomImageEl');
+  const customTextPanel = q('#awardsCustomText');
+  const customTextTitle = q('#awardsCustomTextTitle');
+  const customTextSub = q('#awardsCustomTextSub');
+  const customTextBody = q('#awardsCustomTextBody');
   const venueOpenBtn = q('[data-awards-venue-window]');
   const fx = q('#awardsFx');
   const venuePub = createVenuePublisher();
+  let customImageObjectUrl = null;
 
   let lamps = [];
   let timers = [];
@@ -414,6 +438,21 @@ export function createAwardsController({
     if (winnersList) winnersList.innerHTML = '';
     if (distPanel) distPanel.hidden = true;
     if (distBars) distBars.innerHTML = '';
+    if (customImagePanel) customImagePanel.hidden = true;
+    if (customImageEl) {
+      customImageEl.removeAttribute('src');
+      customImageEl.alt = '';
+    }
+    if (customImageObjectUrl) {
+      URL.revokeObjectURL(customImageObjectUrl);
+      customImageObjectUrl = null;
+    }
+    if (customTextPanel) customTextPanel.hidden = true;
+    [customTextTitle, customTextSub, customTextBody].forEach((el) => {
+      if (!el) return;
+      el.textContent = '';
+      el.hidden = true;
+    });
     // Ensure anonymous panel never carries names
     anonEl.setAttribute('aria-label', 'WORST scores (anonymous, no names)');
   }
@@ -470,8 +509,65 @@ export function createAwardsController({
       if (x.kind === 'winners') return 'WINNERS';
       if (x.kind === 'distribution') return 'DISTRIBUTION';
       if (x.kind === 'final') return 'FINAL';
+      if (x.kind === 'customImage') return 'IMAGE';
+      if (x.kind === 'customText') return 'TEXT';
     }
     return null;
+  }
+
+  async function showCustomImage(item) {
+    if (!customImagePanel) return;
+    if (titleCard) titleCard.hidden = true;
+    if (statsPanel) statsPanel.hidden = true;
+    if (winnersPanel) winnersPanel.hidden = true;
+    if (distPanel) distPanel.hidden = true;
+    if (customTextPanel) customTextPanel.hidden = true;
+    anonEl.classList.remove('on');
+    customImagePanel.hidden = false;
+    customImagePanel.classList.add('on');
+    if (customImageObjectUrl) {
+      URL.revokeObjectURL(customImageObjectUrl);
+      customImageObjectUrl = null;
+    }
+    const id = item.imageId || item.settings?.imageId;
+    if (!id || !customImageEl) {
+      if (customImageEl) customImageEl.alt = '画像未設定';
+      return;
+    }
+    try {
+      const url = await getImageObjectUrl(id);
+      if (!url) {
+        customImageEl.alt = '画像を読み込めません';
+        return;
+      }
+      customImageObjectUrl = url;
+      customImageEl.src = url;
+      customImageEl.alt = item.settings?.label || 'カスタム画像';
+    } catch {
+      customImageEl.alt = '画像を読み込めません';
+    }
+  }
+
+  function showCustomText(item) {
+    if (!customTextPanel) return;
+    if (titleCard) titleCard.hidden = true;
+    if (statsPanel) statsPanel.hidden = true;
+    if (winnersPanel) winnersPanel.hidden = true;
+    if (distPanel) distPanel.hidden = true;
+    if (customImagePanel) customImagePanel.hidden = true;
+    anonEl.classList.remove('on');
+    const s = item.settings || {};
+    const setLine = (el, v) => {
+      if (!el) return;
+      const t = String(v || '').trim();
+      el.textContent = t;
+      el.hidden = !t;
+    };
+    setLine(customTextTitle, s.title);
+    setLine(customTextSub, s.subTitle);
+    setLine(customTextBody, s.body);
+    customTextPanel.hidden = false;
+    customTextPanel.classList.add('on');
   }
 
   function formatStatDisplay(key, value) {
@@ -670,17 +766,25 @@ export function createAwardsController({
       return;
     }
 
-    if (d.kind === 'opening') {
+    if (d.kind === 'opening' || d.kind === 'customImage' || d.kind === 'customText') {
+      const label =
+        d.kind === 'opening' ? 'OPENING' : d.kind === 'customImage' ? 'CUSTOM IMAGE' : 'CUSTOM TEXT';
       nextBtn.textContent = index < sequence.length - 1 ? '次へ ▶' : '発表完了';
       nextBtn.disabled = index >= sequence.length - 1;
-      setStatus('OPENING');
+      setStatus(label);
       return;
     }
 
     if (d.kind === 'ending') {
-      nextBtn.textContent = '発表完了（終了ボタンで閉じる）';
-      nextBtn.disabled = true;
-      setStatus('ENDING · ループしません');
+      if (index < sequence.length - 1) {
+        nextBtn.textContent = `${nextNonTopLabel() || '次'}へ ▶`;
+        nextBtn.disabled = false;
+        setStatus('ENDING（後続スライドあり）');
+      } else {
+        nextBtn.textContent = '発表完了（終了ボタンで閉じる）';
+        nextBtn.disabled = true;
+        setStatus('ENDING · ループしません');
+      }
       return;
     }
 
@@ -789,6 +893,8 @@ export function createAwardsController({
     const d = currentItem();
     if (d?.kind === 'opening') fillTitleCard(d.settings, { ending: false });
     if (d?.kind === 'ending') fillTitleCard(d.settings, { ending: true });
+    if (d?.kind === 'customImage') showCustomImage(d);
+    if (d?.kind === 'customText') showCustomText(d);
     if (d?.kind === 'overview' || d?.kind === 'final') {
       if (d.revealMode === 'all') showOverviewOrFinal(d, d.fields.length);
       else showOverviewOrFinal(d, 0);
@@ -797,6 +903,11 @@ export function createAwardsController({
     if (d?.kind === 'winners') showWinners(d, d.revealMode === 'all' ? 1 : 0);
     updateChromeLabels();
     publishVenue();
+    try {
+      savePresentationProgress({ index, step, kind: d?.kind || null, at: Date.now() });
+    } catch {
+      /* ignore */
+    }
   }
 
   /**
@@ -931,7 +1042,7 @@ export function createAwardsController({
     const d = currentItem();
     if (!d) return;
 
-    if (d.kind === 'opening') {
+    if (d.kind === 'opening' || d.kind === 'customImage' || d.kind === 'customText') {
       if (index < sequence.length - 1) {
         index += 1;
         prepareItem();
@@ -940,7 +1051,11 @@ export function createAwardsController({
     }
 
     if (d.kind === 'ending') {
-      // No loop — close via 終了 button only
+      // Prefer ENDING last; if user placed slides after it, allow continue (no loop back)
+      if (index < sequence.length - 1) {
+        index += 1;
+        prepareItem();
+      }
       return;
     }
 
@@ -1064,6 +1179,8 @@ export function createAwardsController({
     if (
       d.kind === 'opening' ||
       d.kind === 'ending' ||
+      d.kind === 'customImage' ||
+      d.kind === 'customText' ||
       d.kind === 'overview' ||
       d.kind === 'final' ||
       d.kind === 'distribution' ||
@@ -1115,6 +1232,12 @@ export function createAwardsController({
     } else if (prev.kind === 'ending') {
       step = 0;
       fillTitleCard(prev.settings, { ending: true });
+    } else if (prev.kind === 'customImage') {
+      step = 0;
+      showCustomImage(prev);
+    } else if (prev.kind === 'customText') {
+      step = 0;
+      showCustomText(prev);
     } else if (prev.kind === 'overview' || prev.kind === 'final') {
       step = prev.revealMode === 'all' ? 0 : prev.fields.length;
       showOverviewOrFinal(prev, step || prev.fields.length);
@@ -1310,6 +1433,7 @@ export function createAwardsController({
     open = false;
     setLiveLock(false);
     venuePub.publish({ type: 'idle' });
+    clearPresentationProgress();
     root.classList.remove('open', 'venue', 'chrome-visible', 'is-fullscreen');
     root.setAttribute('aria-hidden', 'true');
     document.body.style.overflow = '';

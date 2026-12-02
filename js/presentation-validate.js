@@ -71,6 +71,16 @@ export function validatePresentationStart(entries, config, { mode = 'live' } = {
   if (winnersSlide && !bestSlide) {
     warnings.push('WINNERS がありますが BEST が無効です。受賞者一覧は空、または管理画面で BEST を有効にしてください。');
   }
+
+  const missingImages = playable.filter(
+    (s) => s.type === 'customImage' && !String(s.settings?.imageId || '').trim()
+  );
+  if (missingImages.length) {
+    const msg = `画像未設定の CUSTOM IMAGE が ${missingImages.length} 枚あります。`;
+    if (mode === 'live') blockers.push(msg);
+    else warnings.push(msg);
+  }
+
   if (finalSlide && overviewSlide) {
     const fi = types.indexOf('finalResults');
     const oi = types.indexOf('overview');

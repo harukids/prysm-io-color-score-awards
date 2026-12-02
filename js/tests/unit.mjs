@@ -24,9 +24,12 @@ import {
 import {
   MAX_BEST_COUNT,
   MAX_WORST_COUNT,
+  TEXT_TEMPLATES,
+  applyTextTemplate,
   bestRevealOrder,
   clampBestCount,
   clampWorstCount,
+  createCustomSlide,
   defaultPresentationConfig,
   enabledPlayableSlides,
   normalizePresentationConfig,
@@ -41,6 +44,25 @@ import {
   visibleFieldCount
 } from '../presentation-stats.js';
 import { buildVenueSafeState } from '../venue-channel.js';
+import {
+  applyPresetConfig,
+  listBuiltinPresets,
+  presetMeasurementEvent,
+  presetSimpleAwards,
+  presetStandardContest
+} from '../presentation-presets.js';
+import { collectImageIdsFromConfig, configForPreset } from '../presentation-storage.js';
+import { isAllowedImageType } from '../media-store.js';
+
+// Minimal localStorage for preset list helpers under Node
+if (typeof globalThis.localStorage === 'undefined') {
+  const mem = new Map();
+  globalThis.localStorage = {
+    getItem: (k) => (mem.has(k) ? mem.get(k) : null),
+    setItem: (k, v) => mem.set(k, String(v)),
+    removeItem: (k) => mem.delete(k)
+  };
+}
 
 let failed = 0;
 function assert(cond, msg) {
@@ -206,6 +228,60 @@ const winnersBefore = normalizePresentationConfig({
 });
 const spoil = validatePresentationStart(sample, winnersBefore, { mode: 'live' });
 assert(spoil.warnings.some((w) => /ネタバレ/.test(w)), 'warn winners before best');
+
+const builtins = listBuiltinPresets();
+assert(builtins.length === 3, 'three builtin presets');
+assert(presetStandardContest().name === 'STANDARD CONTEST', 'standard contest name');
+const measureTypes = enabledPlayableSlides(presetMeasurementEvent().config).map((s) => s.type);
+assert(!measureTypes.includes('worst') && !measureTypes.includes('best'), 'measurement event has no awards');
+const simpleTypes = enabledPlayableSlides(presetSimpleAwards().config).map((s) => s.type);
+assert(simpleTypes.join(',') === 'opening,best,winners,ending', 'simple awards deck');
+const applied = applyPresetConfig(presetSimpleAwards());
+assert(enabledPlayableSlides(applied)[1].type === 'best', 'applyPresetConfig works');
+
+const customImg = createCustomSlide('customImage');
+const customTxt = createCustomSlide('customText');
+assert(customImg.type === 'customImage' && customTxt.type === 'customText', 'create custom slides');
+const withCustom = normalizePresentationConfig({
+  slides: [...defaultPresentationConfig().slides, customImg, { ...customTxt, settings: { title: 'Hello', subTitle: '', body: '' } }]
+});
+assert(enabledPlayableSlides(withCustom).some((s) => s.type === 'customText'), 'custom text playable');
+assert(Object.keys(TEXT_TEMPLATES).length >= 3, 'text templates');
+assert(applyTextTemplate('thankYou').title === 'Thank you', 'apply thankYou template');
+
+const missingImgCfg = normalizePresentationConfig({
+  slides: [{ type: 'customImage', enabled: true, settings: { imageId: '' } }, { type: 'ending', enabled: true, settings: {} }]
+});
+const missLive = validatePresentationStart(sample, missingImgCfg, { mode: 'live' });
+assert(!missLive.ok && missLive.blockers.some((b) => /画像未設定/.test(b)), 'LIVE blocks missing custom image');
+
+customImg.settings.imageId = 'img_test';
+assert(collectImageIdsFromConfig({ slides: [customImg] }).includes('img_test'), 'collect image ids');
+const presetSafe = configForPreset({
+  slides: [{ type: 'customText', enabled: true, settings: { title: 'X', secretPeople: 'no' }, name: 'leak' }]
+});
+assert(!('name' in (presetSafe.slides[0] || {})), 'preset config keeps slide schema only');
+assert(isAllowedImageType('image/png') && !isAllowedImageType('image/gif'), 'image mime allowlist');
+
+const venueImg = buildVenueSafeState({
+  item: { kind: 'customImage', imageId: 'img_x', settings: { label: 'poster' } },
+  step: 0,
+  soloAnon: null
+});
+assert(venueImg.type === 'customImage' && venueImg.imageId === 'img_x', 'venue custom image state');
+
+const deckCustom = buildAwardsSequence(snap, {
+  deck: enabledPlayableSlides(
+    normalizePresentationConfig({
+      slides: [
+        { type: 'opening', enabled: true, settings: {} },
+        { type: 'customText', enabled: true, settings: { title: 'Break', subTitle: '', body: 'Wait' } },
+        { type: 'ending', enabled: true, settings: {} }
+      ]
+    })
+  )
+});
+assert(deckCustom.some((x) => x.kind === 'customText' && x.settings.title === 'Break'), 'deck includes custom text');
 
 const pfEmpty = preflightAwards([]);
 assert(!pfEmpty.ok && pfEmpty.blockers.length, 'preflight empty');

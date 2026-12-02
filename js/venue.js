@@ -3,6 +3,15 @@
  * No operator chrome, no mode banners, no unrevealed names.
  */
 import { createVenueSubscriber } from './venue-channel.js';
+import { getImageObjectUrl } from './media-store.js';
+
+let currentObjectUrl = null;
+function revokeUrl() {
+  if (currentObjectUrl) {
+    URL.revokeObjectURL(currentObjectUrl);
+    currentObjectUrl = null;
+  }
+}
 
 const BADGE_SRC = {
   1: 'assets/awards/badge-1.png',
@@ -16,6 +25,7 @@ const root = document.getElementById('venueContent');
 const wait = document.getElementById('venueWait');
 
 function show(html) {
+  revokeUrl();
   if (wait) wait.hidden = true;
   root.innerHTML = html;
 }
@@ -158,6 +168,30 @@ function render(state) {
       })
       .join('');
     show(`<div class="winners-panel on"><p class="winners-title">WINNERS</p><ul class="winners-list">${rows}</ul></div>`);
+    return;
+  }
+
+  if (state.type === 'customImage') {
+    show(`<div class="custom-image-panel on"><img id="venueCustomImg" alt="${esc(state.label || '')}"></div>`);
+    if (state.imageId) {
+      getImageObjectUrl(state.imageId)
+        .then((url) => {
+          const img = document.getElementById('venueCustomImg');
+          if (!img || !url) return;
+          currentObjectUrl = url;
+          img.src = url;
+        })
+        .catch(() => {});
+    }
+    return;
+  }
+
+  if (state.type === 'customText') {
+    show(`<div class="custom-text-panel on">
+      ${state.title ? `<p class="custom-text-title">${esc(state.title)}</p>` : ''}
+      ${state.subTitle ? `<p class="custom-text-sub">${esc(state.subTitle)}</p>` : ''}
+      ${state.body ? `<p class="custom-text-body">${esc(state.body)}</p>` : ''}
+    </div>`);
   }
 }
 

@@ -1,4 +1,8 @@
-/** Local-only persistence. Never sends participant data to servers. */
+/**
+ * Local-only measurement persistence. Never sends participant data to servers.
+ * Presentation deck / presets / images / progress live in separate keys/IDB
+ * (see presentation-storage.js). Resetting presentation config must not clear these.
+ */
 export const STORAGE_KEY = 'prysm-awards-v2';
 export const META_KEY = 'prysm-awards-meta-v2';
 

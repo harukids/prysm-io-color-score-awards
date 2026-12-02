@@ -164,6 +164,24 @@ export function buildVenueSafeState({
     };
   }
 
+  if (item.kind === 'customImage') {
+    return {
+      type: 'customImage',
+      imageId: item.imageId || item.settings?.imageId || '',
+      label: item.settings?.label || ''
+    };
+  }
+
+  if (item.kind === 'customText') {
+    const s = item.settings || {};
+    return {
+      type: 'customText',
+      title: String(s.title || '').trim(),
+      subTitle: String(s.subTitle || '').trim(),
+      body: String(s.body || '').trim()
+    };
+  }
+
   return { type: 'idle' };
 }
 

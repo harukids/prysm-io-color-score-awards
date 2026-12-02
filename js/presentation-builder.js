@@ -1,11 +1,14 @@
 /**
- * Presentation composition builder UI (Phase 1).
- * DnD + up/down, fold details, preview, reset, save/restore.
+ * Presentation composition builder UI (Phase 1–3).
+ * DnD + up/down, custom slides, presets, save/restore/reset (measurement untouched).
  */
 import {
   SLIDE_CATALOG,
+  TEXT_TEMPLATES,
+  applyTextTemplate,
   clampBestCount,
   clampWorstCount,
+  createCustomSlide,
   defaultPresentationConfig,
   enabledPlayableSlides,
   loadPresentationConfig,
@@ -16,6 +19,17 @@ import {
   worstRevealOrder,
   bestRevealOrder
 } from './presentation-config.js';
+import { getImageObjectUrl, saveImageBlob, deleteImage } from './media-store.js';
+import {
+  applyPresetConfig,
+  deleteNamedPreset,
+  listAllPresets,
+  saveNamedPreset
+} from './presentation-presets.js';
+import {
+  clearPresentationProgress,
+  collectImageIdsFromConfig
+} from './presentation-storage.js';
 
 /**
  * @param {{ root: HTMLElement, onChange?: (cfg: object) => void }} opts
@@ -23,10 +37,12 @@ import {
 export function createPresentationBuilder({ root, onChange }) {
   let cfg = loadPresentationConfig();
   let dragUid = null;
+  const thumbUrls = new Map();
 
   const listEl = root.querySelector('[data-pb-list]');
   const previewEl = root.querySelector('[data-pb-preview]');
   const statusEl = root.querySelector('[data-pb-status]');
+  const presetSelect = root.querySelector('[data-pb-preset-select]');
 
   function emit() {
     if (typeof onChange === 'function') onChange(cfg);
@@ -34,6 +50,11 @@ export function createPresentationBuilder({ root, onChange }) {
 
   function setStatus(msg) {
     if (statusEl) statusEl.textContent = msg || '';
+  }
+
+  function revokeThumbs() {
+    for (const url of thumbUrls.values()) URL.revokeObjectURL(url);
+    thumbUrls.clear();
   }
 
   function renderPreview() {
@@ -54,10 +75,14 @@ export function createPresentationBuilder({ root, onChange }) {
         detail = `${s.settings.count}人 · ${s.settings.order === 'countup' ? 'CU' : 'CD'} ${order.map((r) => `${r}位`).join('→')}`;
       } else if (s.type === 'overview' || s.type === 'distribution' || s.type === 'finalResults' || s.type === 'winners') {
         detail = s.settings.revealMode === 'all' ? '一括' : '段階';
+      } else if (s.type === 'customImage') {
+        detail = s.settings.imageId ? s.settings.label || '画像あり' : '画像未設定';
+      } else if (s.type === 'customText') {
+        detail = String(s.settings.title || s.settings.template || 'テキスト');
       } else if (s.type === 'opening' || s.type === 'ending') {
         detail = String(s.settings.mainTitle || cat.label);
       }
-      return `<li><span class="pb-num">${i + 1}</span><strong>${cat?.label || s.type}</strong><span class="pb-detail">${detail}</span></li>`;
+      return `<li><span class="pb-num">${i + 1}</span><strong>${cat?.label || s.type}</strong><span class="pb-detail">${escapeAttr(detail)}</span></li>`;
     });
     previewEl.innerHTML = `<ol class="pb-preview-list">${items.join('')}</ol>`;
   }
@@ -98,8 +123,8 @@ export function createPresentationBuilder({ root, onChange }) {
         </label>
         <label class="pb-field">発表順
           <select data-pb-field="order">
-            <option value="countdown" ${normalizeOrder(s.order) === 'countdown' ? 'selected' : ''}>カウントダウン（${s.count || 3}→…→1）</option>
-            <option value="countup" ${normalizeOrder(s.order) === 'countup' ? 'selected' : ''}>カウントアップ（1→…）</option>
+            <option value="countdown" ${normalizeOrder(s.order) === 'countdown' ? 'selected' : ''}>カウントダウン</option>
+            <option value="countup" ${normalizeOrder(s.order) === 'countup' ? 'selected' : ''}>カウントアップ</option>
           </select>
         </label>
         <p class="pb-hint">WORST 1 = 最低スコア。氏名は一切表示しません。</p>`;
@@ -113,8 +138,8 @@ export function createPresentationBuilder({ root, onChange }) {
         </label>
         <label class="pb-field">発表順
           <select data-pb-field="order">
-            <option value="countdown" ${normalizeOrder(s.order) === 'countdown' ? 'selected' : ''}>カウントダウン（上位を後に）</option>
-            <option value="countup" ${normalizeOrder(s.order) === 'countup' ? 'selected' : ''}>カウントアップ（1位から・Finale後も継続可）</option>
+            <option value="countdown" ${normalizeOrder(s.order) === 'countdown' ? 'selected' : ''}>カウントダウン</option>
+            <option value="countup" ${normalizeOrder(s.order) === 'countup' ? 'selected' : ''}>カウントアップ</option>
           </select>
         </label>`;
     }
@@ -124,13 +149,13 @@ export function createPresentationBuilder({ root, onChange }) {
         ${boolField('showAvg', '平均', s.showAvg !== false)}
         ${boolField('showMedian', '中央値', s.showMedian !== false)}
         ${revealField(s.revealMode, 'staged')}
-        <p class="pb-hint">最高・最低・プラチナ・氏名は表示しません（ネタバレ禁止）。</p>`;
+        <p class="pb-hint">最高・最低・プラチナ・氏名は表示しません。</p>`;
     }
     if (t === 'winners') {
       return `
         ${boolField('showPlatinum', 'プラチナ表示', s.showPlatinum !== false)}
         ${revealField(s.revealMode, 'all')}
-        <p class="pb-hint">BEST の人数設定に連動します。BEST 無効時は一覧が空になります。BEST より前に置くとネタバレ警告が出ます。</p>`;
+        <p class="pb-hint">BEST 連動。BEST より前だとネタバレ警告。</p>`;
     }
     if (t === 'distribution') {
       return `
@@ -139,8 +164,7 @@ export function createPresentationBuilder({ root, onChange }) {
         ${boolField('showChart', 'バー表示', s.showChart !== false)}
         ${boolField('showPlatinum', 'プラチナ人数（PURPLE内）', s.showPlatinum !== false)}
         ${boolField('noteRounding', '%丸め注記', s.noteRounding !== false)}
-        ${revealField(s.revealMode, 'staged')}
-        <p class="pb-hint">PLATINUM は PURPLE（750–1200）内の内数。二重計上しません。</p>`;
+        ${revealField(s.revealMode, 'staged')}`;
     }
     if (t === 'finalResults') {
       return `
@@ -150,13 +174,32 @@ export function createPresentationBuilder({ root, onChange }) {
         ${boolField('showCount', '測定人数', !!s.showCount)}
         ${boolField('showAvg', '平均', !!s.showAvg)}
         ${boolField('showMedian', '中央値', !!s.showMedian)}
-        ${boolField('showRange', '差（最高−最低）', !!s.showRange)}
+        ${boolField('showRange', '差', !!s.showRange)}
         ${boolField('showPct', 'カラー割合', !!s.showPct)}
         ${revealField(s.revealMode, 'staged')}`;
     }
-    const cat = SLIDE_CATALOG[t];
-    if (cat?.placeholder) {
-      return `<p class="pb-hint">Phase ${cat.phase} 予定（プレースホルダ）。ONにしても再生スキップします。</p>`;
+    if (t === 'customImage') {
+      return `
+        <label class="pb-field">ラベル（任意）<input data-pb-field="label" type="text" value="${escapeAttr(s.label || '')}" /></label>
+        <label class="pb-field">画像（PNG / JPEG / WebP）
+          <input data-pb-image type="file" accept="image/png,image/jpeg,image/webp" />
+        </label>
+        <p class="pb-hint">16:9 推奨。他比率は全体が収まるよう表示（伸ばし・切り取りなし）。IndexedDB 保存。</p>
+        <div class="pb-thumb" data-pb-thumb>${s.imageId ? '読込中…' : '未設定'}</div>
+        <button type="button" class="pb-fold" data-pb-clear-image ${s.imageId ? '' : 'disabled'}>画像をクリア</button>`;
+    }
+    if (t === 'customText') {
+      const opts = Object.values(TEXT_TEMPLATES)
+        .map((x) => `<option value="${x.id}" ${s.template === x.id ? 'selected' : ''}>${x.label}</option>`)
+        .join('');
+      return `
+        <label class="pb-field">テンプレート
+          <select data-pb-template>${opts}</select>
+        </label>
+        <label class="pb-field">タイトル<input data-pb-field="title" type="text" value="${escapeAttr(s.title || '')}" /></label>
+        <label class="pb-field">サブタイトル<input data-pb-field="subTitle" type="text" value="${escapeAttr(s.subTitle || '')}" /></label>
+        <label class="pb-field">本文<textarea data-pb-field="body" rows="3">${escapeAttr(s.body || '')}</textarea></label>
+        <p class="pb-hint">未入力の項目は会場に出しません。</p>`;
     }
     return '';
   }
@@ -175,13 +218,53 @@ export function createPresentationBuilder({ root, onChange }) {
     </label>`;
   }
 
+  async function fillThumbs() {
+    const nodes = listEl?.querySelectorAll('[data-pb-thumb]') || [];
+    for (const el of nodes) {
+      const item = el.closest('.pb-item');
+      const slide = cfg.slides.find((s) => s.uid === item?.dataset.uid);
+      const id = slide?.settings?.imageId;
+      if (!id) {
+        el.textContent = '未設定';
+        continue;
+      }
+      try {
+        let url = thumbUrls.get(id);
+        if (!url) {
+          url = await getImageObjectUrl(id);
+          if (url) thumbUrls.set(id, url);
+        }
+        if (url) el.innerHTML = `<img src="${url}" alt="" />`;
+        else el.textContent = '画像なし';
+      } catch {
+        el.textContent = '読込失敗';
+      }
+    }
+  }
+
+  function renderPresetSelect() {
+    if (!presetSelect) return;
+    const presets = listAllPresets();
+    const cur = presetSelect.value;
+    presetSelect.innerHTML =
+      `<option value="">プリセットを選択…</option>` +
+      presets
+        .map(
+          (p) =>
+            `<option value="${escapeAttr(p.id)}">${escapeAttr(p.name)}${p.builtin ? '（初期）' : ''}</option>`
+        )
+        .join('');
+    if ([...presetSelect.options].some((o) => o.value === cur)) presetSelect.value = cur;
+  }
+
   function renderList() {
     if (!listEl) return;
     listEl.innerHTML = '';
     cfg.slides.forEach((slide, idx) => {
       const cat = SLIDE_CATALOG[slide.type] || { label: slide.type };
+      const removable = slide.type === 'customImage' || slide.type === 'customText';
       const li = document.createElement('li');
-      li.className = 'pb-item' + (slide.enabled ? '' : ' is-off') + (cat.placeholder ? ' is-placeholder' : '');
+      li.className = 'pb-item' + (slide.enabled ? '' : ' is-off');
       li.draggable = true;
       li.dataset.uid = slide.uid;
       li.innerHTML = `
@@ -193,11 +276,14 @@ export function createPresentationBuilder({ root, onChange }) {
             <button type="button" data-pb-down title="下へ" ${idx === cfg.slides.length - 1 ? 'disabled' : ''}>▼</button>
           </div>
           <button type="button" class="pb-fold" data-pb-fold aria-expanded="false">詳細</button>
+          ${removable ? '<button type="button" class="pb-fold danger" data-pb-remove>削除</button>' : ''}
         </div>
         <div class="pb-details" hidden>${detailsHtml(slide)}</div>`;
       listEl.appendChild(li);
     });
     renderPreview();
+    renderPresetSelect();
+    fillThumbs();
   }
 
   function moveSlide(uid, dir) {
@@ -213,7 +299,7 @@ export function createPresentationBuilder({ root, onChange }) {
   }
 
   function bind() {
-    listEl?.addEventListener('click', (e) => {
+    listEl?.addEventListener('click', async (e) => {
       const t = e.target;
       const item = t.closest?.('.pb-item');
       if (!item) return;
@@ -235,10 +321,43 @@ export function createPresentationBuilder({ root, onChange }) {
         details.hidden = !open;
         t.setAttribute('aria-expanded', open ? 'true' : 'false');
         t.textContent = open ? '閉じる' : '詳細';
+        if (open) fillThumbs();
+        return;
+      }
+      if (t.matches('[data-pb-remove]')) {
+        if (!confirm('このオリジナルスライドを削除しますか？')) return;
+        const imgId = slide.settings?.imageId;
+        cfg.slides = cfg.slides.filter((s) => s.uid !== uid);
+        cfg = normalizePresentationConfig(cfg);
+        if (imgId && !collectImageIdsFromConfig(cfg).includes(imgId)) {
+          try {
+            await deleteImage(imgId);
+          } catch {
+            /* ignore */
+          }
+        }
+        renderList();
+        emit();
+        setStatus('スライドを削除しました');
+        return;
+      }
+      if (t.matches('[data-pb-clear-image]')) {
+        const imgId = slide.settings?.imageId;
+        slide.settings = { ...slide.settings, imageId: '' };
+        cfg = normalizePresentationConfig(cfg);
+        if (imgId && !collectImageIdsFromConfig(cfg).includes(imgId)) {
+          try {
+            await deleteImage(imgId);
+          } catch {
+            /* ignore */
+          }
+        }
+        renderList();
+        emit();
       }
     });
 
-    listEl?.addEventListener('change', (e) => {
+    listEl?.addEventListener('change', async (e) => {
       const t = e.target;
       const item = t.closest?.('.pb-item');
       if (!item) return;
@@ -249,6 +368,42 @@ export function createPresentationBuilder({ root, onChange }) {
         cfg = normalizePresentationConfig(cfg);
         renderList();
         emit();
+        return;
+      }
+      if (t.matches('[data-pb-template]')) {
+        slide.settings = { ...slide.settings, ...applyTextTemplate(t.value) };
+        cfg = normalizePresentationConfig(cfg);
+        renderList();
+        // re-open details
+        const li = listEl.querySelector(`[data-uid="${slide.uid}"]`);
+        const details = li?.querySelector('.pb-details');
+        const fold = li?.querySelector('[data-pb-fold]');
+        if (details) details.hidden = false;
+        if (fold) {
+          fold.textContent = '閉じる';
+          fold.setAttribute('aria-expanded', 'true');
+        }
+        emit();
+        return;
+      }
+      if (t.matches('[data-pb-image]')) {
+        const file = t.files?.[0];
+        if (!file) return;
+        try {
+          const saved = await saveImageBlob(file, { name: file.name });
+          const prev = slide.settings?.imageId;
+          slide.settings = { ...slide.settings, imageId: saved.id, label: slide.settings.label || file.name };
+          cfg = normalizePresentationConfig(cfg);
+          if (prev && prev !== saved.id && !collectImageIdsFromConfig(cfg).includes(prev)) {
+            await deleteImage(prev).catch(() => {});
+          }
+          setStatus('画像を IndexedDB に保存しました');
+          renderList();
+          emit();
+        } catch (err) {
+          setStatus(err?.message || '画像の保存に失敗しました');
+        }
+        t.value = '';
         return;
       }
       if (t.matches('[data-pb-field]')) {
@@ -290,16 +445,38 @@ export function createPresentationBuilder({ root, onChange }) {
       emit();
     });
 
+    function insertCustomBeforeEnding(slide) {
+      const endingIdx = cfg.slides.findIndex((s) => s.type === 'ending');
+      if (endingIdx >= 0) cfg.slides.splice(endingIdx, 0, slide);
+      else cfg.slides.push(slide);
+    }
+
+    root.querySelector('[data-pb-add-image]')?.addEventListener('click', () => {
+      insertCustomBeforeEnding(createCustomSlide('customImage'));
+      cfg = normalizePresentationConfig(cfg);
+      renderList();
+      emit();
+      setStatus('CUSTOM IMAGE を追加しました（ENDING の前）');
+    });
+    root.querySelector('[data-pb-add-text]')?.addEventListener('click', () => {
+      insertCustomBeforeEnding(createCustomSlide('customText'));
+      cfg = normalizePresentationConfig(cfg);
+      renderList();
+      emit();
+      setStatus('CUSTOM TEXT を追加しました（ENDING の前）');
+    });
+
     root.querySelector('[data-pb-save]')?.addEventListener('click', () => {
       cfg = savePresentationConfig(cfg);
-      setStatus('構成を保存しました');
+      setStatus('構成を保存しました（測定データはそのまま）');
       emit();
     });
     root.querySelector('[data-pb-reset]')?.addEventListener('click', () => {
-      if (!confirm('構成を初期設定に戻しますか？（測定データは消えません）')) return;
+      if (!confirm('構成を初期設定に戻しますか？（測定データ・画像ライブラリは消えません）')) return;
       cfg = resetPresentationConfig();
+      clearPresentationProgress();
       renderList();
-      setStatus('初期構成に戻しました');
+      setStatus('初期構成に戻しました（測定結果は保持）');
       emit();
     });
     root.querySelector('[data-pb-reload]')?.addEventListener('click', () => {
@@ -307,6 +484,50 @@ export function createPresentationBuilder({ root, onChange }) {
       renderList();
       setStatus('保存済み構成を読み込みました');
       emit();
+    });
+
+    root.querySelector('[data-pb-preset-apply]')?.addEventListener('click', () => {
+      const id = presetSelect?.value;
+      if (!id) {
+        setStatus('プリセットを選んでください');
+        return;
+      }
+      if (!confirm('選択したプリセットで構成を置き換えますか？（測定データは消えません）')) return;
+      try {
+        cfg = applyPresetConfig(id);
+        savePresentationConfig(cfg);
+        clearPresentationProgress();
+        renderList();
+        setStatus(`プリセット「${listAllPresets().find((p) => p.id === id)?.name || id}」を適用しました`);
+        emit();
+      } catch (err) {
+        setStatus(err?.message || 'プリセット適用に失敗しました');
+      }
+    });
+
+    root.querySelector('[data-pb-preset-save]')?.addEventListener('click', () => {
+      const name = prompt('プリセット名を入力してください');
+      if (name == null) return;
+      try {
+        const item = saveNamedPreset(name, cfg);
+        renderPresetSelect();
+        if (presetSelect) presetSelect.value = item.id;
+        setStatus(`プリセット「${item.name}」を保存しました（個人情報なし）`);
+      } catch (err) {
+        setStatus(err?.message || '保存に失敗しました');
+      }
+    });
+
+    root.querySelector('[data-pb-preset-delete]')?.addEventListener('click', () => {
+      const id = presetSelect?.value;
+      if (!id || String(id).startsWith('builtin-')) {
+        setStatus('ユーザー保存のプリセットのみ削除できます');
+        return;
+      }
+      if (!confirm('このプリセットを削除しますか？')) return;
+      deleteNamedPreset(id);
+      renderPresetSelect();
+      setStatus('プリセットを削除しました');
     });
   }
 
@@ -324,7 +545,8 @@ export function createPresentationBuilder({ root, onChange }) {
     refresh: () => {
       cfg = loadPresentationConfig();
       renderList();
-    }
+    },
+    dispose: () => revokeThumbs()
   };
 }
 

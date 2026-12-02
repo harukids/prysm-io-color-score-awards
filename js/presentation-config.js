@@ -1,7 +1,6 @@
 /**
  * Presentation builder config — data-driven deck.
- * Phase 1+2: opening / overview / worst / best / winners / distribution / final / ending
- * Phase 3 placeholders: customImage / customText
+ * Phase 1–3: built-in slides + CUSTOM IMAGE / CUSTOM TEXT
  */
 
 export const MAX_WORST_COUNT = 3;
@@ -12,6 +11,31 @@ export const PRESENTATION_CONFIG_KEY = 'prysm-presentation-config-v1';
 /** @typedef {'countdown'|'countup'} OrderMode */
 /** @typedef {'staged'|'all'} RevealMode */
 
+export const TEXT_TEMPLATES = {
+  plain: { id: 'plain', label: 'シンプル', title: '', subTitle: '', body: '' },
+  thankYou: {
+    id: 'thankYou',
+    label: 'Thank you',
+    title: 'Thank you',
+    subTitle: 'PRYSM iO COLOR SCORE AWARDS',
+    body: ''
+  },
+  announcement: {
+    id: 'announcement',
+    label: 'お知らせ',
+    title: 'お知らせ',
+    subTitle: '',
+    body: 'こちらにご案内文を入力してください'
+  },
+  intermission: {
+    id: 'intermission',
+    label: '休憩',
+    title: 'Intermission',
+    subTitle: 'しばらくお待ちください',
+    body: ''
+  }
+};
+
 export const SLIDE_CATALOG = {
   opening: { id: 'opening', label: 'OPENING', phase: 1 },
   overview: { id: 'overview', label: 'OVERVIEW', phase: 2 },
@@ -21,8 +45,8 @@ export const SLIDE_CATALOG = {
   distribution: { id: 'distribution', label: 'COLOR DISTRIBUTION', phase: 2 },
   finalResults: { id: 'finalResults', label: 'FINAL RESULTS', phase: 2 },
   ending: { id: 'ending', label: 'ENDING', phase: 1 },
-  customImage: { id: 'customImage', label: 'CUSTOM IMAGE', phase: 3, placeholder: true },
-  customText: { id: 'customText', label: 'CUSTOM TEXT', phase: 3, placeholder: true }
+  customImage: { id: 'customImage', label: 'CUSTOM IMAGE', phase: 3 },
+  customText: { id: 'customText', label: 'CUSTOM TEXT', phase: 3 }
 };
 
 const PHASE2_TYPES = new Set(['overview', 'winners', 'distribution', 'finalResults']);
@@ -34,7 +58,9 @@ const PLAYABLE_TYPES = new Set([
   'winners',
   'distribution',
   'finalResults',
-  'ending'
+  'ending',
+  'customImage',
+  'customText'
 ]);
 
 let _uid = 0;
@@ -129,6 +155,32 @@ export function defaultFinalSettings() {
   };
 }
 
+export function defaultCustomImageSettings() {
+  return {
+    imageId: '',
+    label: ''
+  };
+}
+
+export function defaultCustomTextSettings() {
+  return {
+    template: 'plain',
+    title: '',
+    subTitle: '',
+    body: ''
+  };
+}
+
+export function applyTextTemplate(templateId) {
+  const t = TEXT_TEMPLATES[templateId] || TEXT_TEMPLATES.plain;
+  return {
+    template: t.id,
+    title: t.title,
+    subTitle: t.subTitle,
+    body: t.body
+  };
+}
+
 function makeSlide(type, enabled, settings) {
   return {
     uid: newSlideUid(),
@@ -136,6 +188,13 @@ function makeSlide(type, enabled, settings) {
     enabled: !!enabled,
     settings: settings || {}
   };
+}
+
+/** Public helper for builder: create a new custom slide. */
+export function createCustomSlide(type) {
+  if (type === 'customImage') return makeSlide('customImage', true, defaultCustomImageSettings());
+  if (type === 'customText') return makeSlide('customText', true, defaultCustomTextSettings());
+  throw new Error('unsupported custom type');
 }
 
 /** Default deck — Phase 1+2 order from spec. */
@@ -219,6 +278,25 @@ function normalizeSlideSettings(type, settings) {
       revealMode: normalizeRevealMode(s.revealMode, 'staged')
     };
   }
+  if (type === 'customImage') {
+    return {
+      ...defaultCustomImageSettings(),
+      ...s,
+      imageId: typeof s.imageId === 'string' ? s.imageId : '',
+      label: typeof s.label === 'string' ? s.label : ''
+    };
+  }
+  if (type === 'customText') {
+    const template = TEXT_TEMPLATES[s.template] ? s.template : 'plain';
+    return {
+      ...defaultCustomTextSettings(),
+      ...s,
+      template,
+      title: typeof s.title === 'string' ? s.title : '',
+      subTitle: typeof s.subTitle === 'string' ? s.subTitle : '',
+      body: typeof s.body === 'string' ? s.body : ''
+    };
+  }
   return s;
 }
 
@@ -231,14 +309,11 @@ export function normalizePresentationConfig(raw) {
 
   const slides = slidesIn.map((s) => {
     const type = SLIDE_CATALOG[s?.type] ? s.type : 'customText';
-    const cat = SLIDE_CATALOG[type];
     const settings = normalizeSlideSettings(type, s.settings);
-    // Phase3 placeholders stay off unless explicitly enabled (still skipped in play)
-    const enabled = cat?.placeholder ? !!s.enabled : s.enabled !== false;
     return {
       uid: typeof s.uid === 'string' && s.uid ? s.uid : newSlideUid(),
       type,
-      enabled,
+      enabled: s.enabled !== false,
       settings
     };
   });
@@ -267,15 +342,10 @@ export function resetPresentationConfig() {
   return cfg;
 }
 
-/** Enabled slides in order (runtime deck). Phase 3 placeholders skipped. */
+/** Enabled slides in order (runtime deck). */
 export function enabledPlayableSlides(cfg) {
   const c = normalizePresentationConfig(cfg);
-  return c.slides.filter((s) => {
-    if (!s.enabled) return false;
-    const cat = SLIDE_CATALOG[s.type];
-    if (cat?.placeholder) return false;
-    return PLAYABLE_TYPES.has(s.type);
-  });
+  return c.slides.filter((s) => s.enabled && PLAYABLE_TYPES.has(s.type));
 }
 
 export function isPhase2Type(type) {
