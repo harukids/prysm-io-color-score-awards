@@ -1,5 +1,5 @@
 /* PRYSM iO Awards — offline cache (no personal data leaves the device) */
-const CACHE = 'prysm-awards-v5-no-led-debug';
+const CACHE = 'prysm-awards-v6-led-nudge-right';
 const ASSETS = [
   './',
   './index.html',
