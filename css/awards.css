@@ -342,6 +342,22 @@
   text-shadow: 0 0 12px #c6d9ff;
 }
 
+/*
+ * Score label ("COLOR SCORE") must never linger during rank-switch fade-out.
+ * Hide is instant + visibility:hidden; fade-in only when .on (approved reveal).
+ */
+.awards-stage .score.reveal {
+  opacity: 0;
+  visibility: hidden;
+  transition: none;
+}
+
+.awards-stage .score.reveal.on {
+  opacity: 1;
+  visibility: visible;
+  transition: opacity 0.7s;
+}
+
 .awards-stage .score small {
   display: block;
   margin-top: 0.7cqw;

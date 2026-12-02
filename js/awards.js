@@ -409,13 +409,29 @@ export function createAwardsController({
     animating = false;
   }
 
+  /**
+   * Score / "COLOR SCORE" visibility is authoritative here.
+   * Hide BEFORE clearing text so label never paints without a revealed score.
+   * Show only after the numeric value is set (intended reveal step >= 2).
+   */
+  function setScoreReveal(score) {
+    if (score == null || score === '') {
+      scoreBox.classList.remove('on');
+      valueEl.textContent = '';
+      return;
+    }
+    valueEl.textContent = Number(score).toLocaleString('ja-JP');
+    scoreBox.classList.add('on');
+  }
+
   function clearVisuals({ keepFinale = false } = {}) {
     clearTimers();
+    // Hide score first (instant CSS) before other clears — no fade-out label flicker
+    setScoreReveal(null);
     root.querySelectorAll('.on').forEach((el) => el.classList.remove('on'));
     if (!keepFinale) fx.classList.remove('active');
     badge.removeAttribute('src');
     badge.alt = '';
-    valueEl.textContent = '';
     nameEl.textContent = '';
     nameEl.style.fontSize = '';
     if (worstSolo) worstSolo.hidden = true;
@@ -673,10 +689,9 @@ export function createAwardsController({
     // Ensure BEST overlays never linger under winners
     badge.classList.remove('on');
     badge.removeAttribute('src');
-    scoreBox.classList.remove('on');
+    setScoreReveal(null);
     nameEl.classList.remove('on');
     platinumEl.classList.remove('on');
-    valueEl.textContent = '';
     nameEl.textContent = '';
     lamps.forEach((l) => l.classList.remove('on'));
     winnersPanel.hidden = false;
@@ -926,9 +941,8 @@ export function createAwardsController({
     badge.removeAttribute('src');
     badge.alt = '';
     badge.classList.remove('on');
-    scoreBox.classList.remove('on');
+    setScoreReveal(null);
     platinumEl.classList.remove('on');
-    valueEl.textContent = '';
     if (titleCard) titleCard.hidden = true;
 
     if (worstSolo) worstSolo.hidden = true;
@@ -988,8 +1002,7 @@ export function createAwardsController({
         });
         timers.push(
           setTimeout(() => {
-            valueEl.textContent = d.score.toLocaleString('ja-JP');
-            scoreBox.classList.add('on');
+            setScoreReveal(d.score);
             if (d.score >= 1000) platinumEl.classList.add('on');
             animating = false;
             step = 2;
@@ -1000,8 +1013,7 @@ export function createAwardsController({
         return;
       }
       lamps.slice(0, n).forEach((l) => l.classList.add('on'));
-      valueEl.textContent = d.score.toLocaleString('ja-JP');
-      scoreBox.classList.add('on');
+      setScoreReveal(d.score);
       if (d.score >= 1000) platinumEl.classList.add('on');
     }
     if (targetStep >= 3) {

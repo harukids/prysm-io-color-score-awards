@@ -1,5 +1,5 @@
 /* PRYSM iO Awards — offline cache (no personal data leaves the device) */
-const CACHE = 'prysm-awards-v14-presentation-phase3';
+const CACHE = 'prysm-awards-v15-score-flicker-fix';
 const ASSETS = [
   './',
   './index.html',
