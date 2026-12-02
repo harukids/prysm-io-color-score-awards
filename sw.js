@@ -1,18 +1,26 @@
 /* PRYSM iO Awards — offline cache (no personal data leaves the device) */
-const CACHE = 'prysm-awards-v2';
+const CACHE = 'prysm-awards-v3-awards-mode';
 const ASSETS = [
   './',
   './index.html',
   './manifest.webmanifest',
   './css/app.css',
+  './css/awards.css',
   './js/app.js',
   './js/store.js',
   './js/parse.js',
   './js/ranking.js',
   './js/charts.js',
+  './js/awards.js',
   './js/pptx-export.js',
   './js/pptxgen.bundle.js',
   './assets/logo.png',
+  './assets/awards/background.png',
+  './assets/awards/badge-1.png',
+  './assets/awards/badge-2.png',
+  './assets/awards/badge-3.png',
+  './assets/awards/badge-4.png',
+  './assets/awards/badge-5.png',
   './icons/icon-192.png',
   './icons/icon-512.png',
   './icons/icon.svg'
