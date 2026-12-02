@@ -450,10 +450,20 @@ function bind() {
       toast('DEMO開始（架空30人・本番データは変更しません）');
     }
   };
+  const openRehearsal = () => {
+    if (awards.open({ mode: 'rehearsal' })) {
+      toast('REHEARSAL開始（実データ読取専用・書換えなし）');
+    }
+  };
   $('awardsOpenBtn').addEventListener('click', openLiveAwards);
   $('awardsOpenBtn2').addEventListener('click', openLiveAwards);
   $('awardsTestBtn').addEventListener('click', openDemoAwards);
   $('awardsDemoBtn2')?.addEventListener('click', openDemoAwards);
+  $('awardsRehearsalBtn')?.addEventListener('click', openRehearsal);
+  $('awardsRehearsalBtn2')?.addEventListener('click', openRehearsal);
+  $('awardsVenueBtn')?.addEventListener('click', () => {
+    awards.openVenueWindow();
+  });
 }
 
 function registerSW() {

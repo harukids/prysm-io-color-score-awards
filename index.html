@@ -77,7 +77,10 @@
           <button type="button" class="btn primary" id="awardsOpenBtn">LIVE 発表を開始</button>
           <button type="button" class="btn secondary" id="awardsTestBtn">DEMO で試す（架空30人・本番と分離）</button>
         </div>
-        <p class="hint">構成は PRESENT タブのビルダーで編集。LIVE は開始時に順位を固定し、変更は反映しません。</p>
+        <div class="btn-row">
+          <button type="button" class="btn secondary" id="awardsRehearsalBtn">REHEARSAL（実データ読取専用）</button>
+        </div>
+        <p class="hint">構成は PRESENT タブのビルダーで編集。LIVE は開始時に順位を固定。REHEARSAL は実データの読取専用です。</p>
         <div class="stats-grid" id="statsGrid"></div>
       </div>
       <div class="glass">
@@ -128,6 +131,8 @@
             <div class="btn-row" style="margin-top:1rem">
               <button type="button" class="btn primary" id="awardsOpenBtn2">LIVE 発表を開始</button>
               <button type="button" class="btn secondary" id="awardsDemoBtn2">DEMO で試す</button>
+              <button type="button" class="btn secondary" id="awardsRehearsalBtn2">REHEARSAL</button>
+              <button type="button" class="btn secondary" id="awardsVenueBtn">会場ビューを開く</button>
             </div>
           </div>
         </div>
@@ -209,6 +214,25 @@
           <p class="title-meta" id="awardsTitleOrg" hidden></p>
           <p class="title-preview-note">デザイン未承認プレビュー</p>
         </div>
+        <div class="stats-panel reveal" id="awardsStats" hidden>
+          <p class="stats-title" id="awardsStatsTitle">OVERVIEW</p>
+          <ul class="stats-list" id="awardsStatsList"></ul>
+          <div class="stats-extra" id="awardsStatsExtra"></div>
+          <p class="title-preview-note">デザイン未承認プレビュー</p>
+        </div>
+        <div class="winners-panel reveal" id="awardsWinners" hidden>
+          <p class="winners-title">WINNERS</p>
+          <p class="winners-empty" id="awardsWinnersEmpty" hidden>BEST が無効、または受賞者がいません</p>
+          <ul class="winners-list" id="awardsWinnersList"></ul>
+          <p class="title-preview-note">デザイン未承認プレビュー</p>
+        </div>
+        <div class="dist-panel reveal" id="awardsDist" hidden>
+          <p class="dist-title">COLOR DISTRIBUTION</p>
+          <ul class="dist-bars" id="awardsDistBars"></ul>
+          <p class="dist-platinum" id="awardsDistPlatinum" hidden></p>
+          <p class="dist-note" id="awardsDistNote" hidden></p>
+          <p class="title-preview-note">デザイン未承認プレビュー</p>
+        </div>
       </main>
 
       <button type="button" class="awards-menu-fab" data-awards-menu aria-label="操作パネルを表示">操作</button>
@@ -225,6 +249,7 @@
         <div class="btn-row">
           <button type="button" data-awards-reset>最初から</button>
           <button type="button" data-awards-anon>WORSTのみ</button>
+          <button type="button" data-awards-venue-window>会場ビュー</button>
           <button type="button" data-awards-venue>操作を隠す</button>
         </div>
         <label class="check"><input type="checkbox" data-awards-include-low checked> 開始時に WORST（下位3・氏名なし）を先に発表</label>

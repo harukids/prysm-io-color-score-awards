@@ -33,6 +33,14 @@ import {
   worstRevealOrder
 } from '../presentation-config.js';
 import { validatePresentationStart } from '../presentation-validate.js';
+import {
+  buildDistributionPayload,
+  buildFinalPayload,
+  buildOverviewPayload,
+  buildWinnersPayload,
+  visibleFieldCount
+} from '../presentation-stats.js';
+import { buildVenueSafeState } from '../venue-channel.js';
 
 let failed = 0;
 function assert(cond, msg) {
@@ -143,16 +151,61 @@ assert(seqCu[0].rank === 1 && seqCu[2].rank === 3 && seqCu.length === 3, 'best c
 const cfg = defaultPresentationConfig();
 const playable = enabledPlayableSlides(cfg);
 assert(
-  playable.map((s) => s.type).join(',') === 'opening,worst,best,ending',
-  'default playable phase1 slides'
+  playable.map((s) => s.type).join(',') ===
+    'opening,overview,worst,best,winners,distribution,finalResults,ending',
+  'default playable phase1+2 slides'
 );
 
 const deckSeq = buildAwardsSequence(snap, { deck: playable });
 assert(deckSeq[0].kind === 'opening', 'deck starts with opening');
+assert(deckSeq[1].kind === 'overview', 'deck has overview');
 assert(deckSeq.some((x) => x.kind === 'anon'), 'deck includes worst');
 assert(deckSeq.filter((x) => x.kind === 'top').length === 5, 'deck includes best5');
+assert(deckSeq.some((x) => x.kind === 'winners'), 'deck includes winners');
+assert(deckSeq.some((x) => x.kind === 'distribution'), 'deck includes distribution');
+assert(deckSeq.some((x) => x.kind === 'final'), 'deck includes final');
 assert(deckSeq[deckSeq.length - 1].kind === 'ending', 'deck ends with ending');
 assert(!deckSeq.some((x) => x.kind === 'anon' && 'name' in x), 'deck anon never has name');
+
+const ov = buildOverviewPayload(sample, { showCount: true, showAvg: true, showMedian: true });
+assert(ov.fields.length === 3 && ov.values.max == null, 'overview has no max spoiler field');
+assert(!('min' in ov.values) || ov.values.min == null, 'overview values omit min');
+assert(visibleFieldCount(0, 3, 'staged') === 0 && visibleFieldCount(2, 3, 'staged') === 2, 'staged visibility');
+assert(visibleFieldCount(0, 3, 'all') === 3, 'all visibility');
+
+const dist = buildDistributionPayload(sample, {});
+assert(dist.bands.length === 6 && dist.platinum === dist.purplePlatinum, 'platinum ⊆ purple');
+assert(dist.bands.reduce((a, b) => a + b.count, 0) === sample.length, 'band counts sum to total');
+
+const fin = buildFinalPayload(sample, {});
+assert(fin.fields.map((f) => f.key).join(',') === 'max,min,platinum', 'final default fields');
+
+const win = buildWinnersPayload(snap, 5, {});
+assert(win.people.length === 5 && win.people[0].name, 'winners linked to best');
+
+const venueWorst = buildVenueSafeState({
+  item: { kind: 'anon', count: 3, revealOrder: [3, 2, 1], scoresByWorst: { 1: 42, 2: 70, 3: 95 } },
+  step: 1,
+  soloAnon: null
+});
+assert(venueWorst.type === 'worst' && venueWorst.score === 95 && !('name' in venueWorst), 'venue worst has no name');
+
+const venueBestHidden = buildVenueSafeState({
+  item: { kind: 'top', rank: 1, name: '秘密', score: 1120, platinum: true },
+  step: 1,
+  soloAnon: null
+});
+assert(venueBestHidden.showEmblem && !venueBestHidden.showName && venueBestHidden.name == null, 'venue hides unrevealed name');
+
+const winnersBefore = normalizePresentationConfig({
+  slides: [
+    { type: 'winners', enabled: true, settings: {} },
+    { type: 'best', enabled: true, settings: { count: 5 } },
+    { type: 'ending', enabled: true, settings: {} }
+  ]
+});
+const spoil = validatePresentationStart(sample, winnersBefore, { mode: 'live' });
+assert(spoil.warnings.some((w) => /ネタバレ/.test(w)), 'warn winners before best');
 
 const pfEmpty = preflightAwards([]);
 assert(!pfEmpty.ok && pfEmpty.blockers.length, 'preflight empty');

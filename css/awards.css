@@ -647,3 +647,142 @@
   padding: 0.4cqw 0.8cqw;
   border-radius: 999px;
 }
+
+/* Phase 2 panels — unapproved preview layouts */
+.awards-stage .stats-panel,
+.awards-stage .winners-panel,
+.awards-stage .dist-panel {
+  position: absolute;
+  inset: 0;
+  z-index: 6;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 1.4cqw;
+  padding: 4cqw 6cqw;
+  pointer-events: none;
+  opacity: 0;
+  transition: opacity 0.4s ease;
+  background: linear-gradient(180deg, rgba(5, 8, 18, 0.2), rgba(5, 8, 18, 0.55));
+}
+
+.awards-stage .stats-panel[hidden],
+.awards-stage .winners-panel[hidden],
+.awards-stage .dist-panel[hidden] {
+  display: none !important;
+}
+
+.awards-stage .stats-panel.on,
+.awards-stage .winners-panel.on,
+.awards-stage .dist-panel.on {
+  opacity: 1;
+}
+
+.awards-stage .stats-title,
+.awards-stage .winners-title,
+.awards-stage .dist-title {
+  margin: 0 0 1cqw;
+  font-family: Syne, "Zen Kaku Gothic New", sans-serif;
+  font-size: 2.8cqw;
+  letter-spacing: 0.28em;
+  color: #dce6ff;
+}
+
+.awards-stage .stats-list,
+.awards-stage .winners-list,
+.awards-stage .dist-bars,
+.awards-stage .stats-pct {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  width: min(70cqw, 88%);
+}
+
+.awards-stage .stats-list li {
+  display: flex;
+  justify-content: space-between;
+  gap: 2cqw;
+  padding: 1cqw 0;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.12);
+  font-size: 2.4cqw;
+}
+
+.awards-stage .stats-label { color: #aebcd4; letter-spacing: 0.08em; }
+.awards-stage .stats-value {
+  font-family: Georgia, "Times New Roman", serif;
+  font-size: 3.2cqw;
+  color: #fff;
+}
+
+.awards-stage .winners-list li {
+  display: grid;
+  grid-template-columns: 4.5cqw 3cqw minmax(0, 1fr) auto auto;
+  gap: 1.2cqw;
+  align-items: center;
+  padding: 0.7cqw 0;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.1);
+}
+
+.awards-stage .win-badge { width: 4.2cqw; height: auto; }
+.awards-stage .win-rank { font-weight: 700; font-size: 2cqw; color: #c9d6ef; }
+.awards-stage .win-name {
+  font-size: 2.2cqw;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.awards-stage .win-score {
+  font-family: Georgia, serif;
+  font-size: 2.4cqw;
+}
+.awards-stage .win-plat {
+  font-size: 1.2cqw;
+  letter-spacing: 0.1em;
+  color: #ffe9b0;
+}
+.awards-stage .winners-empty { color: #c9d0df; font-size: 1.8cqw; }
+
+.awards-stage .dist-bars li {
+  display: grid;
+  grid-template-columns: 8cqw 1fr auto auto;
+  gap: 1cqw;
+  align-items: center;
+  margin: 0.7cqw 0;
+  font-size: 1.6cqw;
+}
+.awards-stage .dist-bar {
+  display: block;
+  height: 1.2cqw;
+  border-radius: 999px;
+  max-width: 100%;
+  justify-self: start;
+}
+.awards-stage .dist-platinum {
+  margin: 1.5cqw 0 0;
+  font-size: 1.8cqw;
+  color: #ffe9b0;
+  letter-spacing: 0.08em;
+}
+.awards-stage .dist-note {
+  margin: 0.6cqw 0 0;
+  font-size: 1.2cqw;
+  color: #8a9bb4;
+}
+
+.awards-stage .winners-panel {
+  align-items: flex-start;
+  justify-content: center;
+}
+.awards-stage .winners-title {
+  width: min(48cqw, 60%);
+  margin-left: 6cqw;
+  text-align: left;
+}
+.awards-stage .winners-list {
+  width: min(48cqw, 60%);
+  margin-left: 6cqw;
+}
+.awards-stage .winners-list li {
+  grid-template-columns: 4.2cqw 2.4cqw minmax(0, 1fr) 7cqw auto;
+}

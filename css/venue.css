@@ -1,0 +1,60 @@
+html, body.venue-page {
+  margin: 0;
+  height: 100%;
+  background: #05070f;
+  overflow: hidden;
+  font-family: "Zen Kaku Gothic New", "Hiragino Sans", sans-serif;
+  color: #fff;
+}
+
+.venue-wrap {
+  position: fixed;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  background: #000;
+}
+
+.venue-stage {
+  width: min(100vw, calc(100vh * 1672 / 941));
+  height: min(100vh, calc(100vw * 941 / 1672));
+  position: relative;
+  overflow: hidden;
+  container-type: inline-size;
+}
+
+.venue-content {
+  position: absolute;
+  inset: 0;
+}
+
+.venue-content .title-card,
+.venue-content .stats-panel,
+.venue-content .winners-panel,
+.venue-content .dist-panel,
+.venue-content .anonymous {
+  opacity: 1;
+}
+
+.venue-content .anonymous {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+}
+
+.venue-wait {
+  position: fixed;
+  left: 50%;
+  bottom: 1.5rem;
+  transform: translateX(-50%);
+  margin: 0;
+  padding: 0.5rem 0.9rem;
+  border-radius: 999px;
+  background: rgba(0, 0, 0, 0.55);
+  color: #c9d0df;
+  font-size: 0.9rem;
+  z-index: 5;
+}
+
+.venue-wait[hidden] { display: none !important; }

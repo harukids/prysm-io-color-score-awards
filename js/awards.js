@@ -20,6 +20,14 @@ import {
   worstRevealOrder
 } from './presentation-config.js';
 import { validatePresentationStart } from './presentation-validate.js';
+import {
+  buildDistributionPayload,
+  buildFinalPayload,
+  buildOverviewPayload,
+  buildWinnersPayload,
+  visibleFieldCount
+} from './presentation-stats.js';
+import { buildVenueSafeState, createVenuePublisher } from './venue-channel.js';
 
 const BADGE_SRC = {
   1: 'assets/awards/badge-1.png',
@@ -126,6 +134,14 @@ export function buildAwardsSequence(snapshot, opts = {}) {
     return seq;
   }
 
+  const entries = (snapshot.ranked || []).map((x) => ({
+    id: x.id,
+    name: x.name,
+    score: x.score
+  }));
+  const bestSlide = deck.find((s) => s.type === 'best');
+  const bestCountForWinners = clampBestCount(bestSlide?.settings?.count ?? bestCount);
+
   const seq = [];
   for (const slide of deck) {
     if (slide.type === 'opening') {
@@ -134,6 +150,52 @@ export function buildAwardsSequence(snapshot, opts = {}) {
     }
     if (slide.type === 'ending') {
       seq.push({ kind: 'ending', settings: { ...(slide.settings || {}) } });
+      continue;
+    }
+    if (slide.type === 'overview') {
+      const payload = buildOverviewPayload(entries, slide.settings);
+      seq.push({
+        kind: 'overview',
+        settings: { ...(slide.settings || {}) },
+        fields: payload.fields,
+        values: payload.values,
+        revealMode: payload.revealMode,
+        visibleCount: payload.revealMode === 'all' ? payload.fields.length : 0
+      });
+      continue;
+    }
+    if (slide.type === 'finalResults') {
+      const payload = buildFinalPayload(entries, slide.settings);
+      seq.push({
+        kind: 'final',
+        settings: { ...(slide.settings || {}) },
+        fields: payload.fields,
+        values: payload.values,
+        revealMode: payload.revealMode,
+        visibleCount: payload.revealMode === 'all' ? payload.fields.length : 0,
+        visibleKeys: payload.revealMode === 'all' ? payload.fields.map((f) => f.key) : []
+      });
+      continue;
+    }
+    if (slide.type === 'distribution') {
+      const payload = buildDistributionPayload(entries, slide.settings);
+      seq.push({
+        kind: 'distribution',
+        ...payload,
+        settings: { ...(slide.settings || {}) },
+        visibleBands: payload.revealMode === 'all' ? payload.bands.length : 0,
+        platinumRevealed: payload.revealMode === 'all' && payload.showPlatinum
+      });
+      continue;
+    }
+    if (slide.type === 'winners') {
+      const payload = buildWinnersPayload(snapshot, bestCountForWinners, slide.settings);
+      seq.push({
+        kind: 'winners',
+        ...payload,
+        settings: { ...(slide.settings || {}) },
+        revealed: payload.revealMode === 'all'
+      });
       continue;
     }
     if (slide.type === 'worst') {
@@ -264,7 +326,20 @@ export function createAwardsController({
   const titleDate = q('#awardsTitleDate');
   const titleOrg = q('#awardsTitleOrg');
   const titleThanks = q('#awardsTitleThanks');
+  const statsPanel = q('#awardsStats');
+  const statsTitle = q('#awardsStatsTitle');
+  const statsList = q('#awardsStatsList');
+  const statsExtra = q('#awardsStatsExtra');
+  const winnersPanel = q('#awardsWinners');
+  const winnersList = q('#awardsWinnersList');
+  const winnersEmpty = q('#awardsWinnersEmpty');
+  const distPanel = q('#awardsDist');
+  const distBars = q('#awardsDistBars');
+  const distPlatinum = q('#awardsDistPlatinum');
+  const distNote = q('#awardsDistNote');
+  const venueOpenBtn = q('[data-awards-venue-window]');
   const fx = q('#awardsFx');
+  const venuePub = createVenuePublisher();
 
   let lamps = [];
   let timers = [];
@@ -282,6 +357,7 @@ export function createAwardsController({
   let liveLocked = false;
   let started = false;
   let open = false;
+  let venueWin = null;
 
   function readConfig() {
     if (typeof getPresentationConfig === 'function') {
@@ -331,8 +407,40 @@ export function createAwardsController({
       titleThanks.textContent = '';
       titleThanks.hidden = true;
     }
+    if (statsPanel) statsPanel.hidden = true;
+    if (statsList) statsList.innerHTML = '';
+    if (statsExtra) statsExtra.innerHTML = '';
+    if (winnersPanel) winnersPanel.hidden = true;
+    if (winnersList) winnersList.innerHTML = '';
+    if (distPanel) distPanel.hidden = true;
+    if (distBars) distBars.innerHTML = '';
     // Ensure anonymous panel never carries names
     anonEl.setAttribute('aria-label', 'WORST scores (anonymous, no names)');
+  }
+
+  function publishVenue() {
+    const d = currentItem();
+    let lampsOn = 0;
+    if (d?.kind === 'top' && step >= 2) lampsOn = lampCountForScore(d.score);
+    // Enrich overview/final visible counts from step
+    if (d && (d.kind === 'overview' || d.kind === 'final')) {
+      d.visibleCount = visibleFieldCount(step, d.fields?.length || 0, d.revealMode);
+      d.visibleKeys = (d.fields || []).slice(0, d.visibleCount).map((f) => f.key);
+    }
+    if (d?.kind === 'distribution') {
+      applyDistributionStep(d, step, false);
+    }
+    if (d?.kind === 'winners') {
+      d.revealed = d.revealMode === 'all' ? true : step >= 1;
+    }
+    const state = buildVenueSafeState({
+      item: d,
+      step,
+      soloAnon,
+      lampsOn,
+      finale: !!(d?.kind === 'top' && step >= 4)
+    });
+    venuePub.publish(state);
   }
 
   function currentItem() {
@@ -358,8 +466,160 @@ export function createAwardsController({
       if (x.kind === 'ending') return 'ENDING';
       if (x.kind === 'opening') return 'OPENING';
       if (x.kind === 'anon') return 'WORST';
+      if (x.kind === 'overview') return 'OVERVIEW';
+      if (x.kind === 'winners') return 'WINNERS';
+      if (x.kind === 'distribution') return 'DISTRIBUTION';
+      if (x.kind === 'final') return 'FINAL';
     }
     return null;
+  }
+
+  function formatStatDisplay(key, value) {
+    if (value == null) return '—';
+    if (key === 'pct') return '';
+    if (typeof value === 'number') return value.toLocaleString('ja-JP');
+    return String(value);
+  }
+
+  function showOverviewOrFinal(item, targetStep) {
+    if (!statsPanel) return;
+    if (titleCard) titleCard.hidden = true;
+    if (winnersPanel) winnersPanel.hidden = true;
+    if (distPanel) distPanel.hidden = true;
+    anonEl.classList.remove('on');
+    statsPanel.hidden = false;
+    statsPanel.classList.add('on');
+    if (statsTitle) statsTitle.textContent = item.kind === 'overview' ? 'OVERVIEW' : 'FINAL RESULTS';
+    const n = visibleFieldCount(targetStep, item.fields.length, item.revealMode);
+    item.visibleCount = n;
+    item.visibleKeys = item.fields.slice(0, n).map((f) => f.key);
+    if (statsList) {
+      statsList.innerHTML = item.fields
+        .slice(0, n)
+        .filter((f) => f.key !== 'pct')
+        .map(
+          (f) =>
+            `<li><span class="stats-label">${f.label}</span><span class="stats-value">${formatStatDisplay(f.key, item.values[f.key])}</span></li>`
+        )
+        .join('');
+    }
+    if (statsExtra) {
+      if (item.visibleKeys.includes('pct') && Array.isArray(item.values.pct)) {
+        statsExtra.innerHTML = `<ul class="stats-pct">${item.values.pct
+          .map(
+            (r) =>
+              `<li><span style="color:${r.hex}">${r.en}</span> ${r.pct}%</li>`
+          )
+          .join('')}</ul>`;
+      } else {
+        statsExtra.innerHTML = '';
+      }
+    }
+  }
+
+  function applyDistributionStep(item, targetStep, render = true) {
+    const mode = item.revealMode;
+    const bandMax = item.bands?.length || 0;
+    if (mode === 'all') {
+      item.visibleBands = bandMax;
+      item.platinumRevealed = !!item.showPlatinum;
+    } else if (targetStep <= 0) {
+      item.visibleBands = 0;
+      item.platinumRevealed = false;
+    } else if (targetStep <= bandMax) {
+      item.visibleBands = targetStep;
+      item.platinumRevealed = false;
+    } else {
+      item.visibleBands = bandMax;
+      item.platinumRevealed = !!item.showPlatinum;
+    }
+    if (!render || !distPanel) return;
+    if (titleCard) titleCard.hidden = true;
+    if (statsPanel) statsPanel.hidden = true;
+    if (winnersPanel) winnersPanel.hidden = true;
+    anonEl.classList.remove('on');
+    distPanel.hidden = false;
+    distPanel.classList.add('on');
+    const bands = (item.bands || []).slice(0, item.visibleBands || 0);
+    if (distBars) {
+      distBars.innerHTML = bands
+        .map((b) => {
+          const countPart = item.showCounts ? `<span class="dist-count">${b.count}</span>` : '';
+          const pctPart = item.showPct ? `<span class="dist-pct">${b.pct}%</span>` : '';
+          const bar = item.showChart
+            ? `<span class="dist-bar" style="width:${Math.max(4, b.pct)}%;background:${b.hex}"></span>`
+            : '';
+          return `<li><span class="dist-name" style="color:${b.hex}">${b.en}</span>${bar}${countPart}${pctPart}</li>`;
+        })
+        .join('');
+    }
+    if (distPlatinum) {
+      if (item.showPlatinum && item.platinumRevealed) {
+        distPlatinum.hidden = false;
+        distPlatinum.textContent = `PLATINUM（PURPLE内） ${item.platinum} 人`;
+      } else {
+        distPlatinum.hidden = true;
+        distPlatinum.textContent = '';
+      }
+    }
+    if (distNote) {
+      distNote.hidden = !item.noteRounding;
+      distNote.textContent = item.noteRounding ? '※ 割合は四捨五入のため合計が100%にならない場合があります' : '';
+    }
+  }
+
+  function showWinners(item, targetStep) {
+    if (!winnersPanel) return;
+    if (titleCard) titleCard.hidden = true;
+    if (statsPanel) statsPanel.hidden = true;
+    if (distPanel) distPanel.hidden = true;
+    anonEl.classList.remove('on');
+    // Ensure BEST overlays never linger under winners
+    badge.classList.remove('on');
+    badge.removeAttribute('src');
+    scoreBox.classList.remove('on');
+    nameEl.classList.remove('on');
+    platinumEl.classList.remove('on');
+    valueEl.textContent = '';
+    nameEl.textContent = '';
+    lamps.forEach((l) => l.classList.remove('on'));
+    winnersPanel.hidden = false;
+    winnersPanel.classList.add('on');
+    const show = item.revealMode === 'all' || targetStep >= 1;
+    item.revealed = show;
+    if (winnersEmpty) {
+      winnersEmpty.hidden = !(item.empty || !item.people?.length);
+      winnersEmpty.textContent = 'BEST が無効、または受賞者がいません';
+    }
+    if (winnersList) {
+      winnersList.innerHTML = show
+        ? (item.people || [])
+            .map((p) => {
+              const plat = item.showPlatinum && p.platinum ? '<span class="win-plat">PLATINUM</span>' : '';
+              return `<li>
+                <img class="win-badge" src="${BADGE_SRC[p.rank] || BADGE_SRC[5]}" alt="第${p.rank}位" width="48" height="48">
+                <span class="win-rank">${p.rank}</span>
+                <span class="win-name">${escapeHtml(p.name)}</span>
+                <span class="win-score">${Number(p.score).toLocaleString('ja-JP')}</span>
+                ${plat}
+              </li>`;
+            })
+            .join('')
+        : '';
+    }
+  }
+
+  function escapeHtml(s) {
+    return String(s || '')
+      .replace(/&/g, '&amp;')
+      .replace(/</g, '&lt;')
+      .replace(/"/g, '&quot;');
+  }
+
+  function distMaxStep(item) {
+    if (item.revealMode === 'all') return 0;
+    const bands = item.bands?.length || 0;
+    return bands + (item.showPlatinum ? 1 : 0);
   }
 
   function updateChromeLabels() {
@@ -424,6 +684,50 @@ export function createAwardsController({
       return;
     }
 
+    if (d.kind === 'overview' || d.kind === 'final') {
+      const max = d.revealMode === 'all' ? 0 : d.fields.length;
+      if (step < max) {
+        nextBtn.textContent = '次の項目 ▶';
+        setStatus(`${d.kind === 'overview' ? 'OVERVIEW' : 'FINAL'} · 段階 ${step}/${max}`);
+      } else if (index < sequence.length - 1) {
+        nextBtn.textContent = `${nextNonTopLabel() || '次'}へ ▶`;
+        setStatus(d.kind === 'overview' ? 'OVERVIEW' : 'FINAL RESULTS');
+      } else {
+        nextBtn.textContent = '発表完了';
+        nextBtn.disabled = true;
+      }
+      return;
+    }
+
+    if (d.kind === 'distribution') {
+      const max = distMaxStep(d);
+      if (step < max) {
+        nextBtn.textContent = '次のカラー ▶';
+        setStatus(`COLOR DISTRIBUTION · ${step}/${max}`);
+      } else if (index < sequence.length - 1) {
+        nextBtn.textContent = `${nextNonTopLabel() || '次'}へ ▶`;
+        setStatus('COLOR DISTRIBUTION');
+      } else {
+        nextBtn.textContent = '発表完了';
+        nextBtn.disabled = true;
+      }
+      return;
+    }
+
+    if (d.kind === 'winners') {
+      if (d.revealMode !== 'all' && step < 1) {
+        nextBtn.textContent = '受賞者一覧を表示 ▶';
+        setStatus('WINNERS');
+      } else if (index < sequence.length - 1) {
+        nextBtn.textContent = `${nextNonTopLabel() || '次'}へ ▶`;
+        setStatus('WINNERS');
+      } else {
+        nextBtn.textContent = '発表完了';
+        nextBtn.disabled = true;
+      }
+      return;
+    }
+
     if (step === 0) nextBtn.textContent = `① 第${d.rank}位を発表 ▶`;
     else if (step === 1) nextBtn.textContent = '② スコア発表 ▶';
     else if (step === 2) nextBtn.textContent = '③ 受賞者発表 ▶';
@@ -485,7 +789,14 @@ export function createAwardsController({
     const d = currentItem();
     if (d?.kind === 'opening') fillTitleCard(d.settings, { ending: false });
     if (d?.kind === 'ending') fillTitleCard(d.settings, { ending: true });
+    if (d?.kind === 'overview' || d?.kind === 'final') {
+      if (d.revealMode === 'all') showOverviewOrFinal(d, d.fields.length);
+      else showOverviewOrFinal(d, 0);
+    }
+    if (d?.kind === 'distribution') applyDistributionStep(d, d.revealMode === 'all' ? 99 : 0, true);
+    if (d?.kind === 'winners') showWinners(d, d.revealMode === 'all' ? 1 : 0);
     updateChromeLabels();
+    publishVenue();
   }
 
   /**
@@ -572,6 +883,7 @@ export function createAwardsController({
             animating = false;
             step = 2;
             updateChromeLabels();
+            publishVenue();
           }, n * 110 + 100)
         );
         return;
@@ -601,6 +913,7 @@ export function createAwardsController({
         soloAnon.step += 1;
         showAnonAtStep(soloAnon.step, soloAnon);
         updateChromeLabels();
+        publishVenue();
         return;
       }
       soloAnon = null;
@@ -609,7 +922,9 @@ export function createAwardsController({
       if (d && d.kind === 'top' && step > 0) showTopAtStep(step, { animateLed: false });
       else if (d?.kind === 'opening') fillTitleCard(d.settings);
       else if (d?.kind === 'ending') fillTitleCard(d.settings, { ending: true });
+      else prepareItem();
       updateChromeLabels();
+      publishVenue();
       return;
     }
 
@@ -629,12 +944,60 @@ export function createAwardsController({
       return;
     }
 
+    if (d.kind === 'overview' || d.kind === 'final') {
+      const max = d.revealMode === 'all' ? 0 : d.fields.length;
+      if (step < max) {
+        step += 1;
+        showOverviewOrFinal(d, step);
+        updateChromeLabels();
+        publishVenue();
+        return;
+      }
+      if (index < sequence.length - 1) {
+        index += 1;
+        prepareItem();
+      }
+      return;
+    }
+
+    if (d.kind === 'distribution') {
+      const max = distMaxStep(d);
+      if (step < max) {
+        step += 1;
+        applyDistributionStep(d, step, true);
+        updateChromeLabels();
+        publishVenue();
+        return;
+      }
+      if (index < sequence.length - 1) {
+        index += 1;
+        prepareItem();
+      }
+      return;
+    }
+
+    if (d.kind === 'winners') {
+      if (d.revealMode !== 'all' && step < 1) {
+        step = 1;
+        showWinners(d, 1);
+        updateChromeLabels();
+        publishVenue();
+        return;
+      }
+      if (index < sequence.length - 1) {
+        index += 1;
+        prepareItem();
+      }
+      return;
+    }
+
     if (d.kind === 'anon') {
       const maxStep = worstLineupStep(d.count);
       if (step < maxStep) {
         step += 1;
         showAnonAtStep(step, d);
         updateChromeLabels();
+        publishVenue();
         return;
       }
       if (index < sequence.length - 1) {
@@ -648,13 +1011,15 @@ export function createAwardsController({
       showTopAtStep(1);
       step = 1;
       updateChromeLabels();
+      publishVenue();
     } else if (step === 1) {
       showTopAtStep(2, { animateLed: true });
-      // step set when animation completes
+      // step set when animation completes — also publish there
     } else if (step === 2) {
       showTopAtStep(3);
       step = 3;
       updateChromeLabels();
+      publishVenue();
     } else if (step === 3) {
       if (d.rank !== 1) {
         index += 1;
@@ -663,6 +1028,7 @@ export function createAwardsController({
         showTopAtStep(4);
         step = 4;
         updateChromeLabels();
+        publishVenue();
       }
     } else if (step === 4) {
       // Countup: Finale first, then continue to remaining ranks / ending
@@ -695,22 +1061,26 @@ export function createAwardsController({
     const d = currentItem();
     if (!d) return;
 
-    if (d.kind === 'opening' || d.kind === 'ending') {
+    if (
+      d.kind === 'opening' ||
+      d.kind === 'ending' ||
+      d.kind === 'overview' ||
+      d.kind === 'final' ||
+      d.kind === 'distribution' ||
+      d.kind === 'winners'
+    ) {
+      if (step > 0 && (d.kind === 'overview' || d.kind === 'final' || d.kind === 'distribution' || d.kind === 'winners')) {
+        step -= 1;
+        if (d.kind === 'overview' || d.kind === 'final') showOverviewOrFinal(d, step);
+        else if (d.kind === 'distribution') applyDistributionStep(d, step, true);
+        else showWinners(d, step);
+        updateChromeLabels();
+        publishVenue();
+        return;
+      }
       if (index === 0) return;
       index -= 1;
-      const prev = currentItem();
-      if (prev.kind === 'anon') {
-        step = worstLineupStep(prev.count);
-        clearVisuals();
-        showAnonAtStep(step, prev);
-        updateChromeLabels();
-      } else if (prev.kind === 'top') {
-        step = prev.rank === 1 ? 4 : 3;
-        showTopAtStep(step, { animateLed: false });
-        updateChromeLabels();
-      } else {
-        prepareItem();
-      }
+      restorePrevItem();
       return;
     }
 
@@ -724,29 +1094,42 @@ export function createAwardsController({
         showTopAtStep(step, { animateLed: false });
       }
       updateChromeLabels();
+      publishVenue();
       return;
     }
 
     if (index === 0) return;
     index -= 1;
+    restorePrevItem();
+  }
+
+  function restorePrevItem() {
     const prev = currentItem();
+    clearVisuals();
     if (prev.kind === 'anon') {
       step = worstLineupStep(prev.count);
-      clearVisuals();
       showAnonAtStep(step, prev);
     } else if (prev.kind === 'opening') {
       step = 0;
-      clearVisuals();
       fillTitleCard(prev.settings);
     } else if (prev.kind === 'ending') {
       step = 0;
-      clearVisuals();
       fillTitleCard(prev.settings, { ending: true });
+    } else if (prev.kind === 'overview' || prev.kind === 'final') {
+      step = prev.revealMode === 'all' ? 0 : prev.fields.length;
+      showOverviewOrFinal(prev, step || prev.fields.length);
+    } else if (prev.kind === 'distribution') {
+      step = distMaxStep(prev);
+      applyDistributionStep(prev, step || 99, true);
+    } else if (prev.kind === 'winners') {
+      step = prev.revealMode === 'all' ? 0 : 1;
+      showWinners(prev, 1);
     } else {
       step = prev.rank === 1 ? 4 : 3;
       showTopAtStep(step, { animateLed: false });
     }
     updateChromeLabels();
+    publishVenue();
   }
 
   function hardReset() {
@@ -781,14 +1164,21 @@ export function createAwardsController({
   function applySnapshot(snap, { test = false, deck = null, includeLowestFirst = false } = {}) {
     snapshot = snap;
     usingTestData = !!test;
-    if (sampleBanner) sampleBanner.hidden = !(test || runMode === 'demo');
+    if (sampleBanner) {
+      sampleBanner.hidden = !(test || runMode === 'demo' || runMode === 'rehearsal');
+      if (runMode === 'rehearsal') {
+        sampleBanner.textContent = 'REHEARSAL — 実データの読取専用スナップショット（書換えません）';
+      } else if (test || runMode === 'demo') {
+        sampleBanner.textContent = 'TEST / SAMPLE DATA — 本番の測定データは変更していません';
+      }
+    }
     if (modeBanner) {
       modeBanner.hidden = false;
       modeBanner.textContent =
         runMode === 'demo'
           ? 'DEMO MODE — 架空データ（本番と分離）'
           : runMode === 'rehearsal'
-            ? 'REHEARSAL — 読取専用'
+            ? 'REHEARSAL MODE — 読取専用（会場にはモード非表示）'
             : 'LIVE MODE — 開始時点で確定';
     }
     if (deck) {
@@ -811,10 +1201,15 @@ export function createAwardsController({
     const hasBest = playable.some((s) => s.type === 'best');
     const worstSlide = playable.find((s) => s.type === 'worst');
     const bestSlide = playable.find((s) => s.type === 'best');
+    const winnersSlide = playable.find((s) => s.type === 'winners');
     const lowCount = hasWorst
       ? clampWorstCount(worstSlide.settings?.count)
       : MAX_WORST_COUNT;
-    const topCount = hasBest ? clampBestCount(bestSlide.settings?.count) : MAX_BEST_COUNT;
+    const topCount = hasBest
+      ? clampBestCount(bestSlide.settings?.count)
+      : winnersSlide
+        ? MAX_BEST_COUNT
+        : MAX_BEST_COUNT;
 
     // Legacy checkbox when deck has no worst: optional include
     let deck = playable;
@@ -830,7 +1225,6 @@ export function createAwardsController({
     }
 
     const pf = validatePresentationStart(entries, cfg, { mode: runMode });
-    // If we injected legacy worst, re-validate counts lightly via same helpers
     if (!pf.ok) {
       alert(`発表を開始できません:\n- ${pf.blockers.join('\n- ')}`);
       return false;
@@ -843,8 +1237,12 @@ export function createAwardsController({
     }
 
     const snap = freezeAwardsSnapshot(entries, { topCount, lowCount });
-    applySnapshot(snap, { test: test || runMode === 'demo', deck });
-    if (runMode === 'live') setLiveLock(true);
+    applySnapshot(snap, {
+      test: test || runMode === 'demo',
+      deck
+    });
+    // LIVE and REHEARSAL lock edits; DEMO does not touch live storage
+    if (runMode === 'live' || runMode === 'rehearsal') setLiveLock(true);
     else setLiveLock(false);
     return true;
   }
@@ -858,9 +1256,15 @@ export function createAwardsController({
     if (resolvedMode === 'demo' || test) {
       entries = buildSampleEntries(30);
     } else {
+      // LIVE and REHEARSAL both read current live entries into a frozen snapshot
       entries = typeof getLiveEntries === 'function' ? getLiveEntries() : [];
     }
-    if (!beginFromEntries(entries, { test: resolvedMode === 'demo' || test, mode: resolvedMode })) {
+    if (
+      !beginFromEntries(entries, {
+        test: resolvedMode === 'demo' || test,
+        mode: resolvedMode
+      })
+    ) {
       return false;
     }
     open = true;
@@ -870,13 +1274,34 @@ export function createAwardsController({
     root.setAttribute('aria-hidden', 'false');
     document.body.style.overflow = 'hidden';
     hideChromeSoon(0);
+    publishVenue();
     return true;
+  }
+
+  function openVenueWindow() {
+    try {
+      venueWin = window.open(
+        './venue.html',
+        'prysmAwardsVenue',
+        'popup=yes,width=1280,height=720'
+      );
+      // Re-publish shortly so the new window catches state
+      setTimeout(() => publishVenue(), 400);
+      setTimeout(() => publishVenue(), 1200);
+      showChrome(3500);
+      setStatus('会場ビューを開きました（許可済み情報のみ送信）');
+    } catch {
+      alert('会場ビューを開けませんでした。ポップアップを許可してください。');
+    }
   }
 
   function closeAwards() {
     if (animating) return;
-    if (runMode === 'live' && started) {
-      const ok = confirm('LIVE発表を終了しますか？\n（スナップショットは破棄されます。測定データは残ります）');
+    if ((runMode === 'live' || runMode === 'rehearsal') && started) {
+      const label = runMode === 'live' ? 'LIVE' : 'REHEARSAL';
+      const ok = confirm(
+        `${label}発表を終了しますか？\n（スナップショットは破棄されます。測定データは残ります）`
+      );
       if (!ok) return;
     }
     clearVisuals();
@@ -884,6 +1309,7 @@ export function createAwardsController({
     setLedDebug(false);
     open = false;
     setLiveLock(false);
+    venuePub.publish({ type: 'idle' });
     root.classList.remove('open', 'venue', 'chrome-visible', 'is-fullscreen');
     root.setAttribute('aria-hidden', 'true');
     document.body.style.overflow = '';
@@ -1228,6 +1654,10 @@ export function createAwardsController({
       e.stopPropagation();
       showLowestOnly();
     });
+    venueOpenBtn?.addEventListener('click', (e) => {
+      e.stopPropagation();
+      openVenueWindow();
+    });
     menuBtn?.addEventListener('click', (e) => {
       e.stopPropagation();
       toggleVenueChrome();
@@ -1266,6 +1696,7 @@ export function createAwardsController({
   return {
     open: openAwards,
     close: closeAwards,
+    openVenueWindow,
     isLiveLocked: () => liveLocked,
     getMode: () => runMode,
     freezeAwardsSnapshot,

@@ -1,12 +1,14 @@
 /* PRYSM iO Awards — offline cache (no personal data leaves the device) */
-const CACHE = 'prysm-awards-v12-presentation-builder';
+const CACHE = 'prysm-awards-v13-presentation-phase2';
 const ASSETS = [
   './',
   './index.html',
+  './venue.html',
   './manifest.webmanifest',
   './css/app.css',
   './css/awards.css',
   './css/presentation-builder.css',
+  './css/venue.css',
   './js/app.js',
   './js/store.js',
   './js/parse.js',
@@ -16,6 +18,9 @@ const ASSETS = [
   './js/presentation-config.js',
   './js/presentation-validate.js',
   './js/presentation-builder.js',
+  './js/presentation-stats.js',
+  './js/venue-channel.js',
+  './js/venue.js',
   './js/pptx-export.js',
   './js/pptxgen.bundle.js',
   './assets/logo.png',

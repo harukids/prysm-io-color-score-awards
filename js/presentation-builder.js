@@ -52,6 +52,8 @@ export function createPresentationBuilder({ root, onChange }) {
       } else if (s.type === 'best') {
         const order = bestRevealOrder(s.settings.count, s.settings.order);
         detail = `${s.settings.count}人 · ${s.settings.order === 'countup' ? 'CU' : 'CD'} ${order.map((r) => `${r}位`).join('→')}`;
+      } else if (s.type === 'overview' || s.type === 'distribution' || s.type === 'finalResults' || s.type === 'winners') {
+        detail = s.settings.revealMode === 'all' ? '一括' : '段階';
       } else if (s.type === 'opening' || s.type === 'ending') {
         detail = String(s.settings.mainTitle || cat.label);
       }
@@ -116,11 +118,61 @@ export function createPresentationBuilder({ root, onChange }) {
           </select>
         </label>`;
     }
+    if (t === 'overview') {
+      return `
+        ${boolField('showCount', '測定人数', s.showCount !== false)}
+        ${boolField('showAvg', '平均', s.showAvg !== false)}
+        ${boolField('showMedian', '中央値', s.showMedian !== false)}
+        ${revealField(s.revealMode, 'staged')}
+        <p class="pb-hint">最高・最低・プラチナ・氏名は表示しません（ネタバレ禁止）。</p>`;
+    }
+    if (t === 'winners') {
+      return `
+        ${boolField('showPlatinum', 'プラチナ表示', s.showPlatinum !== false)}
+        ${revealField(s.revealMode, 'all')}
+        <p class="pb-hint">BEST の人数設定に連動します。BEST 無効時は一覧が空になります。BEST より前に置くとネタバレ警告が出ます。</p>`;
+    }
+    if (t === 'distribution') {
+      return `
+        ${boolField('showCounts', '人数', s.showCounts !== false)}
+        ${boolField('showPct', '割合 %', s.showPct !== false)}
+        ${boolField('showChart', 'バー表示', s.showChart !== false)}
+        ${boolField('showPlatinum', 'プラチナ人数（PURPLE内）', s.showPlatinum !== false)}
+        ${boolField('noteRounding', '%丸め注記', s.noteRounding !== false)}
+        ${revealField(s.revealMode, 'staged')}
+        <p class="pb-hint">PLATINUM は PURPLE（750–1200）内の内数。二重計上しません。</p>`;
+    }
+    if (t === 'finalResults') {
+      return `
+        ${boolField('showMax', '最高', s.showMax !== false)}
+        ${boolField('showMin', '最低', s.showMin !== false)}
+        ${boolField('showPlatinum', 'プラチナ人数', s.showPlatinum !== false)}
+        ${boolField('showCount', '測定人数', !!s.showCount)}
+        ${boolField('showAvg', '平均', !!s.showAvg)}
+        ${boolField('showMedian', '中央値', !!s.showMedian)}
+        ${boolField('showRange', '差（最高−最低）', !!s.showRange)}
+        ${boolField('showPct', 'カラー割合', !!s.showPct)}
+        ${revealField(s.revealMode, 'staged')}`;
+    }
     const cat = SLIDE_CATALOG[t];
     if (cat?.placeholder) {
-      return `<p class="pb-hint">Phase ${cat.phase} 予定（プレースホルダ）。ONにしても Phase1 では再生スキップします。</p>`;
+      return `<p class="pb-hint">Phase ${cat.phase} 予定（プレースホルダ）。ONにしても再生スキップします。</p>`;
     }
     return '';
+  }
+
+  function boolField(key, label, on) {
+    return `<label class="pb-field check"><input data-pb-field="${key}" type="checkbox" ${on ? 'checked' : ''}/> ${label}</label>`;
+  }
+
+  function revealField(mode, fallback) {
+    const m = mode === 'all' || mode === 'staged' ? mode : fallback;
+    return `<label class="pb-field">表示
+      <select data-pb-field="revealMode">
+        <option value="staged" ${m === 'staged' ? 'selected' : ''}>段階表示</option>
+        <option value="all" ${m === 'all' ? 'selected' : ''}>一括表示</option>
+      </select>
+    </label>`;
   }
 
   function renderList() {
@@ -201,8 +253,10 @@ export function createPresentationBuilder({ root, onChange }) {
       }
       if (t.matches('[data-pb-field]')) {
         const key = t.getAttribute('data-pb-field');
-        let val = t.value;
-        if (key === 'count') val = Number(val);
+        let val;
+        if (t.type === 'checkbox') val = !!t.checked;
+        else if (key === 'count') val = Number(t.value);
+        else val = t.value;
         slide.settings = { ...slide.settings, [key]: val };
         cfg = normalizePresentationConfig(cfg);
         renderPreview();
