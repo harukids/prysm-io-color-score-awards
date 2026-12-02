@@ -100,10 +100,12 @@
 }
 
 .awards-stage {
+  /* Lock to background pixel aspect (1672×941), not generic 16:9 */
+  --awards-ar: 1672 / 941;
   position: relative;
-  width: min(100%, calc((100dvh - 8px) * 16 / 9));
+  width: min(100%, calc((100dvh - 8px) * 1672 / 941));
   max-height: 100%;
-  aspect-ratio: 16 / 9;
+  aspect-ratio: var(--awards-ar);
   container-type: inline-size;
   overflow: hidden;
   background: #101522;
@@ -119,37 +121,106 @@
   height: 100vh;
   max-height: none;
   aspect-ratio: auto;
-  display: flex;
-  align-items: center;
+  display: block;
   background: #000;
 }
 
-.awards-stage:fullscreen > .awards-bg,
-.awards-stage:-webkit-full-screen > .awards-bg {
-  width: 100%;
-}
-
+/* Background + LED overlay share one absolute fill box (resize/fullscreen locked). */
 .awards-bg,
-.awards-stage > svg {
-  width: 100%;
-  display: block;
-}
-
-.awards-stage > svg {
+.awards-stage > svg.awards-lamps {
   position: absolute;
   inset: 0;
+  width: 100%;
   height: 100%;
+  display: block;
+  margin: 0;
+  padding: 0;
+  border: 0;
   pointer-events: none;
 }
 
+.awards-bg {
+  object-fit: fill;
+  z-index: 0;
+}
+
+.awards-stage > svg.awards-lamps {
+  z-index: 1;
+  overflow: visible;
+}
+
+.awards-stage .badge,
+.awards-stage .score,
+.awards-stage .name,
+.awards-stage .platinum,
+.awards-stage #awardsFx,
+.awards-stage .anonymous {
+  z-index: 3;
+}
+
+/* Same SVG nodes for unlit + lit — only style changes */
 .awards-stage .lamp {
-  opacity: 0;
-  transition: opacity 0.25s;
-  filter: drop-shadow(0 0 10px currentColor) drop-shadow(0 0 7px currentColor);
+  fill: url(#led-unlit);
+  stroke: rgba(220, 230, 245, 0.14);
+  stroke-width: 1.1;
+  opacity: 1;
+  transition: fill 0.2s ease, stroke 0.2s ease, filter 0.25s ease, opacity 0.25s ease;
+  filter: drop-shadow(0 1px 1px rgba(0, 0, 0, 0.65));
+}
+
+.awards-stage .lamp-gloss {
+  fill: url(#led-gloss);
+  opacity: 0.22;
+  pointer-events: none;
+  transition: opacity 0.25s ease;
 }
 
 .awards-stage .lamp.on {
-  opacity: 1;
+  fill: var(--lamp);
+  stroke: rgba(255, 255, 255, 0.55);
+  stroke-width: 1.2;
+  filter:
+    drop-shadow(0 0 4px #fff8)
+    drop-shadow(0 0 8px var(--lamp))
+    drop-shadow(0 0 16px var(--lamp));
+}
+
+.awards-stage .lamp.on + .lamp-gloss,
+.awards-stage .lamp-wrap:has(.lamp.on) .lamp-gloss {
+  opacity: 0.7;
+}
+
+/* Temporary LED debug — numbers + centers */
+.awards-stage .lamp-debug {
+  display: none;
+  pointer-events: none;
+}
+
+.awards-root.led-debug .awards-stage .lamp-debug {
+  display: block;
+}
+
+.awards-root.led-debug.all-lamps-on .awards-stage .lamp {
+  fill: var(--lamp);
+  stroke: rgba(255, 255, 255, 0.55);
+  filter:
+    drop-shadow(0 0 4px #fff8)
+    drop-shadow(0 0 8px var(--lamp))
+    drop-shadow(0 0 16px var(--lamp));
+}
+
+.awards-root.led-debug.all-lamps-on .awards-stage .lamp-gloss {
+  opacity: 0.7;
+}
+
+.awards-root.led-debug.all-lamps-off .awards-stage .lamp {
+  fill: url(#led-unlit) !important;
+  stroke: rgba(220, 230, 245, 0.14) !important;
+  filter: drop-shadow(0 1px 1px rgba(0, 0, 0, 0.65)) !important;
+}
+
+.awards-root.led-debug.all-lamps-off .awards-stage .lamp-gloss {
+  opacity: 0.22 !important;
 }
 
 .awards-stage .badge {
