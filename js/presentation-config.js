@@ -76,21 +76,21 @@ export function normalizeRevealMode(mode, fallback = 'staged') {
 
 export function defaultOpeningSettings() {
   return {
-    mainTitle: 'PRYSM iO',
+    mainTitle: 'PRYSM iO™',
     subTitle: 'COLOR SCORE AWARDS',
     eventName: '',
-    date: '',
+    date: 'DECEMBER 20, 2026',
     organizer: ''
   };
 }
 
 export function defaultEndingSettings() {
   return {
-    mainTitle: 'PRYSM iO',
+    mainTitle: 'PRYSM iO™',
     subTitle: 'COLOR SCORE AWARDS',
     thankYou: 'Thank you',
     eventName: '',
-    date: ''
+    date: 'DECEMBER 20, 2026'
   };
 }
 

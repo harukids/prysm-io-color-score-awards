@@ -36,6 +36,7 @@ import {
   worstRevealOrder
 } from '../presentation-config.js';
 import { validatePresentationStart } from '../presentation-validate.js';
+import { OPENING_LED_LAYOUT, ENDING_LED_LAYOUT } from '../opening-ending-leds.js';
 import {
   buildDistributionPayload,
   buildFinalPayload,
@@ -323,6 +324,15 @@ const counts = colorCounts([
   { score: 800 }
 ]);
 assert(counts.counts[0] === 1 && counts.counts[5] === 2 && counts.platinum === 1, 'counts + platinum in purple');
+
+assert(OPENING_LED_LAYOUT.count === 18 && ENDING_LED_LAYOUT.count === 18, 'OE LED count 18');
+assert(OPENING_LED_LAYOUT.leds[0].rgb[0] > OPENING_LED_LAYOUT.leds[0].rgb[2], 'opening LED0 is red-side');
+assert(OPENING_LED_LAYOUT.leds[17].rgb[2] >= OPENING_LED_LAYOUT.leds[17].rgb[0] * 0.9, 'opening LED17 is purple-side');
+assert(
+  Math.abs(OPENING_LED_LAYOUT.center_pct[0] - 66) < 5,
+  'opening LED center independent of BEST frontal gauge'
+);
+assert(defaultPresentationConfig().slides[0].settings.date.includes('2026'), 'opening default date');
 
 if (failed) {
   console.error(`\n${failed} failed`);

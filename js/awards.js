@@ -30,6 +30,7 @@ import {
 import { buildVenueSafeState, createVenuePublisher } from './venue-channel.js';
 import { getImageObjectUrl } from './media-store.js';
 import { clearPresentationProgress, savePresentationProgress } from './presentation-storage.js';
+import { createOpeningEndingVisual } from './opening-ending-visual.js';
 
 const BADGE_SRC = {
   1: 'assets/awards/badge-1.png',
@@ -320,6 +321,7 @@ export function createAwardsController({
   const valueEl = q('#awardsValue');
   const nameEl = q('#awardsName');
   const platinumEl = q('#awardsPlatinum');
+  const oeVisual = createOpeningEndingVisual(stage || root);
   const anonEl = q('#awardsAnon');
   const worstSolo = q('#awardsWorstSolo');
   const worstLineup = q('#awardsWorstLineup');
@@ -426,6 +428,7 @@ export function createAwardsController({
 
   function clearVisuals({ keepFinale = false } = {}) {
     clearTimers();
+    oeVisual.stop();
     // Hide score first (instant CSS) before other clears — no fade-out label flicker
     setScoreReveal(null);
     root.querySelectorAll('.on').forEach((el) => el.classList.remove('on'));
@@ -782,6 +785,12 @@ export function createAwardsController({
     }
 
     if (d.kind === 'opening' || d.kind === 'customImage' || d.kind === 'customText') {
+      if (d.kind === 'opening' && oeVisual.isActive() && !oeVisual.isFinished()) {
+        nextBtn.textContent = '演出をスキップ ▶';
+        nextBtn.disabled = false;
+        setStatus('OPENING · 演出中');
+        return;
+      }
       const label =
         d.kind === 'opening' ? 'OPENING' : d.kind === 'customImage' ? 'CUSTOM IMAGE' : 'CUSTOM TEXT';
       nextBtn.textContent = index < sequence.length - 1 ? '次へ ▶' : '発表完了';
@@ -791,6 +800,12 @@ export function createAwardsController({
     }
 
     if (d.kind === 'ending') {
+      if (oeVisual.isActive() && !oeVisual.isFinished()) {
+        nextBtn.textContent = '演出をスキップ ▶';
+        nextBtn.disabled = false;
+        setStatus('ENDING · 演出中');
+        return;
+      }
       if (index < sequence.length - 1) {
         nextBtn.textContent = `${nextNonTopLabel() || '次'}へ ▶`;
         nextBtn.disabled = false;
@@ -798,7 +813,7 @@ export function createAwardsController({
       } else {
         nextBtn.textContent = '発表完了（終了ボタンで閉じる）';
         nextBtn.disabled = true;
-        setStatus('ENDING · ループしません');
+        setStatus('ENDING · 維持（自動終了なし）');
       }
       return;
     }
@@ -874,31 +889,13 @@ export function createAwardsController({
   }
 
   function fillTitleCard(settings, { ending = false } = {}) {
-    if (!titleCard) return;
-    const s = settings || {};
-    const setText = (el, v) => {
-      if (!el) return;
-      const t = String(v || '').trim();
-      el.textContent = t;
-      el.hidden = !t;
+    const settleUi = () => {
+      updateChromeLabels();
+      publishVenue();
     };
-    setText(titleMain, s.mainTitle);
-    setText(titleSub, s.subTitle);
-    setText(titleEvent, s.eventName);
-    setText(titleDate, s.date);
-    setText(titleOrg, s.organizer);
-    if (ending) {
-      const ty = String(s.thankYou || '').trim();
-      if (titleThanks) {
-        titleThanks.textContent = ty || 'Thank you';
-        titleThanks.hidden = false;
-      }
-    } else if (titleThanks) {
-      titleThanks.textContent = '';
-      titleThanks.hidden = true;
-    }
-    titleCard.hidden = false;
-    titleCard.classList.add('on');
+    // New OPENING/ENDING visual (angled art + individual LED masks)
+    if (ending) oeVisual.startEnding(settings, { onSettle: settleUi });
+    else oeVisual.startOpening(settings, { onSettle: settleUi });
   }
 
   function prepareItem() {
@@ -1055,6 +1052,12 @@ export function createAwardsController({
     if (!d) return;
 
     if (d.kind === 'opening' || d.kind === 'customImage' || d.kind === 'customText') {
+      if (d.kind === 'opening' && oeVisual.isActive() && !oeVisual.isFinished()) {
+        oeVisual.snapToEnd();
+        updateChromeLabels();
+        publishVenue();
+        return;
+      }
       if (index < sequence.length - 1) {
         index += 1;
         prepareItem();
@@ -1063,7 +1066,14 @@ export function createAwardsController({
     }
 
     if (d.kind === 'ending') {
-      // Prefer ENDING last; if user placed slides after it, allow continue (no loop back)
+      if (oeVisual.isActive() && !oeVisual.isFinished()) {
+        oeVisual.snapToEnd();
+        updateChromeLabels();
+        publishVenue();
+        return;
+      }
+      // Prefer ENDING last; if user placed slides after it, allow continue (no loop back).
+      // Never auto-return to admin / never black out — hold until operator closes.
       if (index < sequence.length - 1) {
         index += 1;
         prepareItem();

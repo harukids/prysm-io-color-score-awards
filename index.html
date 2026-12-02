@@ -14,7 +14,7 @@
   <link rel="apple-touch-icon" href="icons/icon-192.png">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Syne:wght@600;700;800&family=Zen+Kaku+Gothic+New:wght@400;500;700&display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@1,500;1,600&family=Syne:wght@600;700;800&family=Zen+Kaku+Gothic+New:wght@400;500;700&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="css/app.css">
   <link rel="stylesheet" href="css/awards.css">
   <link rel="stylesheet" href="css/presentation-builder.css">
@@ -218,6 +218,21 @@
           </div>
           <p class="anon-note" id="awardsAnonNote">氏名は発表しません</p>
         </div>
+        <!-- OPENING / ENDING cinematic stage (angled art + per-LED masks) -->
+        <div class="oe-stage" id="awardsOeStage" hidden>
+          <img class="oe-base" id="awardsOeBase" alt="" draggable="false" decoding="async">
+          <div class="oe-leds" id="awardsOeLeds" aria-hidden="true"></div>
+          <div class="oe-glow" aria-hidden="true"></div>
+          <div class="oe-sweep" aria-hidden="true"></div>
+          <div class="oe-type" id="awardsOeType">
+            <p class="oe-brand" id="awardsOeBrand" hidden></p>
+            <p class="oe-title" id="awardsOeTitle" hidden></p>
+            <p class="oe-thanks" id="awardsOeThanks" hidden></p>
+            <p class="oe-date" id="awardsOeDate" hidden></p>
+          </div>
+          <div class="oe-veil" id="awardsOeVeil" aria-hidden="true"></div>
+        </div>
+        <!-- Legacy title card kept for compatibility (unused by new OE visual) -->
         <div class="title-card reveal" id="awardsTitleCard" hidden>
           <p class="title-main" id="awardsTitleMain"></p>
           <p class="title-sub" id="awardsTitleSub"></p>
@@ -225,7 +240,6 @@
           <p class="title-meta" id="awardsTitleEvent" hidden></p>
           <p class="title-meta" id="awardsTitleDate" hidden></p>
           <p class="title-meta" id="awardsTitleOrg" hidden></p>
-          <p class="title-preview-note">デザイン未承認プレビュー</p>
         </div>
         <div class="stats-panel reveal" id="awardsStats" hidden>
           <p class="stats-title" id="awardsStatsTitle">OVERVIEW</p>

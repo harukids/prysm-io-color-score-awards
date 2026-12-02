@@ -1,5 +1,5 @@
 /* PRYSM iO Awards — offline cache (no personal data leaves the device) */
-const CACHE = 'prysm-awards-v15-score-flicker-fix';
+const CACHE = 'prysm-awards-v16-opening-ending-visual';
 const ASSETS = [
   './',
   './index.html',
@@ -22,12 +22,18 @@ const ASSETS = [
   './js/presentation-presets.js',
   './js/presentation-storage.js',
   './js/media-store.js',
+  './js/opening-ending-leds.js',
+  './js/opening-ending-visual.js',
   './js/venue-channel.js',
   './js/venue.js',
   './js/pptx-export.js',
   './js/pptxgen.bundle.js',
   './assets/logo.png',
   './assets/awards/background.png',
+  './assets/awards/opening/led_off.jpg',
+  './assets/awards/opening/led_on.jpg',
+  './assets/awards/ending/led_off.jpg',
+  './assets/awards/ending/led_on.jpg',
   './assets/awards/badge-1.png',
   './assets/awards/badge-2.png',
   './assets/awards/badge-3.png',
