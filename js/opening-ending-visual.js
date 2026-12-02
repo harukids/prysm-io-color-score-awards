@@ -110,12 +110,12 @@ export function createOpeningEndingVisual(root) {
     }
   }
 
-  function setLedsOn(countFromStart, { reverse = false } = {}) {
-    const n = ledEls.length;
+  /** LED index 0 = red end, n-1 = purple end (measured layout). */
+  function setLedRangeOn(fromIdx, toIdxInclusive) {
+    const lo = Math.min(fromIdx, toIdxInclusive);
+    const hi = Math.max(fromIdx, toIdxInclusive);
     ledEls.forEach((el, i) => {
-      const idx = reverse ? n - 1 - i : i;
-      const on = idx < countFromStart;
-      el.classList.toggle('on', on);
+      el.classList.toggle('on', i >= lo && i <= hi);
     });
   }
 
@@ -123,34 +123,56 @@ export function createOpeningEndingVisual(root) {
     ledEls.forEach((el) => el.classList.toggle('on', !!on));
   }
 
-  function lightSequence({ reverse = false, startAt = 0, endAt = null, stepMs = 90, then = null } = {}) {
+  /** OPENING: light red → purple (0, then 0..1, …, all). */
+  function lightRedToPurple({ stepMs = 90, then = null } = {}) {
     const n = ledEls.length;
-    const end = endAt == null ? n : endAt;
-    let i = startAt;
+    let lit = 0;
     const tick = () => {
-      if (i > end) {
+      if (lit > n) {
         then?.();
         return;
       }
-      setLedsOn(i, { reverse });
-      i += 1;
+      if (lit === 0) setAllLeds(false);
+      else setLedRangeOn(0, lit - 1);
+      lit += 1;
       timers.push(setTimeout(tick, stepMs));
     };
     tick();
   }
 
-  function extinguishSequence({ reverse = false, stepMs = 70, then = null } = {}) {
-    // reverse:true means turn off from purple end toward red (ending hold path)
+  /** ENDING light-up: purple → red (n-1 alone, then n-2..n-1, …, all). */
+  function lightPurpleToRed({ stepMs = 90, then = null } = {}) {
     const n = ledEls.length;
-    let left = n;
+    let lit = 0;
     const tick = () => {
-      if (left <= 0) {
+      if (lit > n) {
+        then?.();
+        return;
+      }
+      if (lit === 0) setAllLeds(false);
+      else setLedRangeOn(n - lit, n - 1);
+      lit += 1;
+      timers.push(setTimeout(tick, stepMs));
+    };
+    tick();
+  }
+
+  /**
+   * ENDING extinguish: purple → red only.
+   * Turn off n-1, then n-2, …, then 0. Red must never extinguish first.
+   */
+  function extinguishPurpleToRed({ stepMs = 70, then = null } = {}) {
+    const n = ledEls.length;
+    let offFrom = n; // next index to turn off (exclusive end of remaining on-range)
+    const tick = () => {
+      if (offFrom <= 0) {
         setAllLeds(false);
         then?.();
         return;
       }
-      setLedsOn(left - 1, { reverse });
-      left -= 1;
+      offFrom -= 1; // turn off this purple-side index
+      if (offFrom <= 0) setAllLeds(false);
+      else setLedRangeOn(0, offFrom - 1); // keep red..just-before-off
       timers.push(setTimeout(tick, stepMs));
     };
     tick();
@@ -239,7 +261,7 @@ export function createOpeningEndingVisual(root) {
     // 0.7–3.2s: LED red → purple
     timers.push(
       setTimeout(() => {
-        lightSequence({ reverse: false, stepMs: 120 });
+        lightRedToPurple({ stepMs: 120 });
       }, 700)
     );
 
@@ -320,18 +342,17 @@ export function createOpeningEndingVisual(root) {
       }, 1800)
     );
 
-    // LED purple → red (reverse index lighting)
+    // LED light-up purple → red
     timers.push(
       setTimeout(() => {
-        lightSequence({ reverse: true, stepMs: 110 });
+        lightPurpleToRed({ stepMs: 110 });
       }, 3000)
     );
 
-    // Extinguish red → purple (normal order off), then hold
+    // Extinguish purple → red (never red-first), then hold
     timers.push(
       setTimeout(() => {
-        extinguishSequence({
-          reverse: false,
+        extinguishPurpleToRed({
           stepMs: 80,
           then: () => settle()
         });
