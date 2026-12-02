@@ -17,6 +17,7 @@
   <link href="https://fonts.googleapis.com/css2?family=Syne:wght@600;700;800&family=Zen+Kaku+Gothic+New:wght@400;500;700&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="css/app.css">
   <link rel="stylesheet" href="css/awards.css">
+  <link rel="stylesheet" href="css/presentation-builder.css">
 </head>
 <body>
   <div class="app">
@@ -73,10 +74,10 @@
         <h2>02 / RANKING</h2>
         <p class="hint">運営者用。氏名はすべて表示されます。同点は同順位。TOP5と下位3を確認してください。</p>
         <div class="btn-row">
-          <button type="button" class="btn primary" id="awardsOpenBtn">表彰モードを開く（16:9）</button>
-          <button type="button" class="btn secondary" id="awardsTestBtn">テストデータで予行（本番データは保持）</button>
+          <button type="button" class="btn primary" id="awardsOpenBtn">LIVE 発表を開始</button>
+          <button type="button" class="btn secondary" id="awardsTestBtn">DEMO で試す（架空30人・本番と分離）</button>
         </div>
-        <p class="hint">当日の流れ（かんたん）: iPhoneで入力 → JSONバックアップ → Macで読込 → このボタンでWeb表彰。詳しくは運営メモを参照。</p>
+        <p class="hint">構成は PRESENT タブのビルダーで編集。LIVE は開始時に順位を固定し、変更は反映しません。</p>
         <div class="stats-grid" id="statsGrid"></div>
       </div>
       <div class="glass">
@@ -106,9 +107,34 @@
     </section>
 
     <section class="panel" id="panel-presentation" role="tabpanel" aria-labelledby="tab-presentation" hidden>
+      <div class="glass" id="presentationBuilder" data-presentation-builder>
+        <h2>04 / PRESENTATION BUILDER</h2>
+        <p class="hint">スライドの表示ON/OFF・並べ替え・詳細設定。Phase1: OPENING / WORST / BEST / ENDING。他はプレースホルダ（ONでも再生スキップ）。</p>
+        <p class="pb-unapproved" role="note">※ OPENING / ENDING / WORST のデザインはプレビュー承認待ちです。</p>
+        <div class="pb-layout">
+          <div>
+            <h3 class="pb-h3">構成</h3>
+            <ul class="pb-list" data-pb-list></ul>
+            <div class="btn-row">
+              <button type="button" class="btn primary" data-pb-save>構成を保存</button>
+              <button type="button" class="btn secondary" data-pb-reload>保存済みを読込</button>
+              <button type="button" class="btn secondary" data-pb-reset>初期構成に戻す</button>
+            </div>
+            <p class="pb-status" data-pb-status aria-live="polite"></p>
+          </div>
+          <div>
+            <h3 class="pb-h3">発表順プレビュー</h3>
+            <div class="pb-preview" data-pb-preview></div>
+            <div class="btn-row" style="margin-top:1rem">
+              <button type="button" class="btn primary" id="awardsOpenBtn2">LIVE 発表を開始</button>
+              <button type="button" class="btn secondary" id="awardsDemoBtn2">DEMO で試す</button>
+            </div>
+          </div>
+        </div>
+      </div>
       <div class="glass">
-        <h2>04 / PRESENTATION</h2>
-        <p class="hint">16:9 の編集可能な PPTX を生成します。Keynote で開けます。下位3は数値のみ（氏名なし）。</p>
+        <h2>イベント情報（PPTX用・任意）</h2>
+        <p class="hint">16:9 の編集可能な PPTX を生成します。会場投影は Web発表を優先。</p>
         <label for="event">イベント名</label>
         <input id="event" value="PRYSM iO COLOR SCORE AWARDS">
         <label for="date">開催日</label>
@@ -120,10 +146,8 @@
         </select>
         <label class="check"><input type="checkbox" id="consent"> 上位5名の氏名公開について了承を確認済み</label>
         <div class="btn-row">
-          <button type="button" class="btn primary" id="awardsOpenBtn2">Web表彰モードを開く</button>
           <button type="button" class="btn secondary" id="exportBtn">PowerPoint を生成（任意・後日用）</button>
         </div>
-        <p class="hint">会場投影は Web表彰モードを優先。当日: iPhone入力 → JSON保存 → Macで読込 → Web表彰。PPTXは任意の予備です。</p>
       </div>
       <div class="glass">
         <h2>バックアップ（端末内／運営者用）</h2>
@@ -176,11 +200,21 @@
           </div>
           <p class="anon-note" id="awardsAnonNote">氏名は発表しません</p>
         </div>
+        <div class="title-card reveal" id="awardsTitleCard" hidden>
+          <p class="title-main" id="awardsTitleMain"></p>
+          <p class="title-sub" id="awardsTitleSub"></p>
+          <p class="title-thanks" id="awardsTitleThanks" hidden></p>
+          <p class="title-meta" id="awardsTitleEvent" hidden></p>
+          <p class="title-meta" id="awardsTitleDate" hidden></p>
+          <p class="title-meta" id="awardsTitleOrg" hidden></p>
+          <p class="title-preview-note">デザイン未承認プレビュー</p>
+        </div>
       </main>
 
       <button type="button" class="awards-menu-fab" data-awards-menu aria-label="操作パネルを表示">操作</button>
 
       <div class="awards-chrome" id="awardsChrome" data-awards-chrome>
+        <div class="mode-banner" data-awards-mode hidden>LIVE MODE</div>
         <div class="sample-banner" data-awards-sample hidden>TEST / SAMPLE DATA — 本番の測定データは変更していません</div>
         <div class="btn-row">
           <button type="button" data-awards-back>戻る</button>

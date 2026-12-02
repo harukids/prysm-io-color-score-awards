@@ -1,17 +1,21 @@
 /* PRYSM iO Awards — offline cache (no personal data leaves the device) */
-const CACHE = 'prysm-awards-v11-worst-solo';
+const CACHE = 'prysm-awards-v12-presentation-builder';
 const ASSETS = [
   './',
   './index.html',
   './manifest.webmanifest',
   './css/app.css',
   './css/awards.css',
+  './css/presentation-builder.css',
   './js/app.js',
   './js/store.js',
   './js/parse.js',
   './js/ranking.js',
   './js/charts.js',
   './js/awards.js',
+  './js/presentation-config.js',
+  './js/presentation-validate.js',
+  './js/presentation-builder.js',
   './js/pptx-export.js',
   './js/pptxgen.bundle.js',
   './assets/logo.png',
@@ -45,14 +49,14 @@ self.addEventListener('fetch', (event) => {
   if (req.method !== 'GET') return;
   event.respondWith(
     caches.match(req).then((cached) => {
-      const network = fetch(req)
+      const fetchPromise = fetch(req)
         .then((res) => {
           const copy = res.clone();
           caches.open(CACHE).then((cache) => cache.put(req, copy)).catch(() => {});
           return res;
         })
         .catch(() => cached);
-      return cached || network;
+      return cached || fetchPromise;
     })
   );
 });

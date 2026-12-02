@@ -1,14 +1,25 @@
 /**
  * Awards presentation mode — look/timing from reference/PRYSM_Awards_v2.html.
  * Uses a frozen snapshot; never writes ranking storage itself.
+ * Phase 1: data-driven deck (opening / worst / best / ending).
  */
 import {
   freezeAwardsSnapshot,
-  preflightAwards,
   lampCountForScore,
-  buildSampleEntries,
-  withRanks
+  buildSampleEntries
 } from './ranking.js';
+import {
+  MAX_BEST_COUNT,
+  MAX_WORST_COUNT,
+  bestRevealOrder,
+  clampBestCount,
+  clampWorstCount,
+  enabledPlayableSlides,
+  loadPresentationConfig,
+  normalizeOrder,
+  worstRevealOrder
+} from './presentation-config.js';
+import { validatePresentationStart } from './presentation-validate.js';
 
 const BADGE_SRC = {
   1: 'assets/awards/badge-1.png',
@@ -63,43 +74,119 @@ function fitNameFont(el, raw) {
 }
 
 /**
- * Build playable sequence from a frozen snapshot.
+ * Build playable sequence from frozen snapshot + presentation deck.
  * @param {object} snapshot
- * @param {{ includeLowestFirst?: boolean }} opts
+ * @param {{
+ *   includeLowestFirst?: boolean,
+ *   deck?: object[],
+ *   worstCount?: number,
+ *   worstOrder?: 'countdown'|'countup',
+ *   bestCount?: number,
+ *   bestOrder?: 'countdown'|'countup'
+ * }} opts
  */
-export function buildAwardsSequence(snapshot, { includeLowestFirst = false } = {}) {
-  const seq = [];
-  if (includeLowestFirst) {
-    seq.push({
-      kind: 'anon',
-      scores: snapshot.lowest3Scores.slice(),
-      // names intentionally omitted — never put in DOM/aria
-    });
+export function buildAwardsSequence(snapshot, opts = {}) {
+  const {
+    includeLowestFirst = false,
+    deck = null,
+    worstCount = MAX_WORST_COUNT,
+    worstOrder = 'countdown',
+    bestCount = MAX_BEST_COUNT,
+    bestOrder = 'countdown'
+  } = opts;
+
+  // Legacy path (tests / checkbox without deck): anon then top ceremony countdown
+  if (!deck) {
+    const seq = [];
+    if (includeLowestFirst) {
+      const count = clampWorstCount(worstCount);
+      const byLabel = snapshot.worstByLabel || worstRanksFromLowest3(snapshot.lowest3Scores);
+      seq.push({
+        kind: 'anon',
+        count,
+        revealOrder: worstRevealOrder(count, worstOrder),
+        scoresByWorst: pickWorstLabels(byLabel, count),
+        scores: snapshot.lowest3Scores.slice()
+      });
+    }
+    const order = bestRevealOrder(bestCount, bestOrder);
+    const byRank = new Map((snapshot.topCeremony || []).map((p) => [p.rank, p]));
+    for (const rank of order) {
+      const p = byRank.get(rank);
+      if (!p) continue;
+      seq.push({
+        kind: 'top',
+        id: p.id,
+        name: p.name,
+        score: p.score,
+        rank: p.rank,
+        platinum: !!p.platinum
+      });
+    }
+    return seq;
   }
-  for (const p of snapshot.topCeremony) {
-    seq.push({
-      kind: 'top',
-      id: p.id,
-      name: p.name,
-      score: p.score,
-      rank: p.rank,
-      platinum: !!p.platinum
-    });
+
+  const seq = [];
+  for (const slide of deck) {
+    if (slide.type === 'opening') {
+      seq.push({ kind: 'opening', settings: { ...(slide.settings || {}) } });
+      continue;
+    }
+    if (slide.type === 'ending') {
+      seq.push({ kind: 'ending', settings: { ...(slide.settings || {}) } });
+      continue;
+    }
+    if (slide.type === 'worst') {
+      const count = clampWorstCount(slide.settings?.count ?? worstCount);
+      const order = normalizeOrder(slide.settings?.order ?? worstOrder);
+      const byLabel = snapshot.worstByLabel || worstRanksFromLowest3(snapshot.lowest3Scores);
+      seq.push({
+        kind: 'anon',
+        count,
+        revealOrder: worstRevealOrder(count, order),
+        scoresByWorst: pickWorstLabels(byLabel, count),
+        scores: snapshot.lowest3Scores.slice()
+      });
+      continue;
+    }
+    if (slide.type === 'best') {
+      const count = clampBestCount(slide.settings?.count ?? bestCount);
+      const order = normalizeOrder(slide.settings?.order ?? bestOrder);
+      const ranks = bestRevealOrder(count, order);
+      const byRank = new Map((snapshot.topCeremony || []).map((p) => [p.rank, p]));
+      for (const rank of ranks) {
+        const p = byRank.get(rank);
+        if (!p) continue;
+        seq.push({
+          kind: 'top',
+          id: p.id,
+          name: p.name,
+          score: p.score,
+          rank: p.rank,
+          platinum: !!p.platinum
+        });
+      }
+    }
   }
   return seq;
 }
 
+function pickWorstLabels(byLabel, count) {
+  /** @type {Record<number, number|undefined>} */
+  const out = {};
+  for (let i = 1; i <= count; i += 1) out[i] = byLabel[i];
+  return out;
+}
+
 /**
- * Editable WORST (lowest-3) ceremony steps — change here to retune pacing later.
- * Manual clicks only; never auto-advance.
- *
- * 0 PRE     background only
- * 1 SOLO_1  WORST 1 alone (lowest score) — large red
- * 2 SOLO_2  WORST 2 alone
- * 3 SOLO_3  WORST 3 alone
- * 4 LINEUP  all three listed
- * (next click leaves module → TOP5)
+ * WORST ceremony steps (count-dependent).
+ * 0 PRE; 1..count SOLO (order from revealOrder); count+1 LINEUP
  */
+export function worstLineupStep(count = MAX_WORST_COUNT) {
+  return clampWorstCount(count) + 1;
+}
+
+/** Editable constants for default count=3 (tests + docs). */
 export const WORST_STEP = {
   PRE: 0,
   SOLO_1: 1,
@@ -118,14 +205,21 @@ export function worstRanksFromLowest3(lowest3Scores) {
   };
 }
 
-/** @deprecated use WORST_STEP; kept for older tests naming */
-export function anonVisibleScoreCount(step) {
+/** Visible score tiles for a WORST step (solo = 1, lineup = count). */
+export function anonVisibleScoreCount(step, count = MAX_WORST_COUNT) {
+  const n = clampWorstCount(count);
   if (step <= 0) return 0;
-  if (step >= 4) return 3;
-  return 1; // solo steps show one at a time
+  if (step >= worstLineupStep(n)) return n;
+  return 1;
 }
 
-export function createAwardsController({ root, getLiveEntries, isSampleLive }) {
+export function createAwardsController({
+  root,
+  getLiveEntries,
+  isSampleLive,
+  getPresentationConfig,
+  onLiveLockChange
+}) {
   const q = (sel) => root.querySelector(sel);
   const stage = q('.awards-stage');
   const stageWrap = q('[data-awards-fs-target]') || stage?.parentElement;
@@ -140,6 +234,7 @@ export function createAwardsController({ root, getLiveEntries, isSampleLive }) {
   const anonBtn = q('[data-awards-anon]');
   const statusEl = q('[data-awards-status]');
   const sampleBanner = q('[data-awards-sample]');
+  const modeBanner = q('[data-awards-mode]');
   const includeLowCheck = q('[data-awards-include-low]');
   const badge = q('#awardsBadge');
   const scoreBox = q('#awardsScore');
@@ -156,7 +251,19 @@ export function createAwardsController({ root, getLiveEntries, isSampleLive }) {
     2: q('[data-worst-num="2"]'),
     3: q('[data-worst-num="3"]')
   };
+  const worstLineupRows = {
+    1: q('[data-worst-row="1"]'),
+    2: q('[data-worst-row="2"]'),
+    3: q('[data-worst-row="3"]')
+  };
   const anonNote = q('#awardsAnonNote');
+  const titleCard = q('#awardsTitleCard');
+  const titleMain = q('#awardsTitleMain');
+  const titleSub = q('#awardsTitleSub');
+  const titleEvent = q('#awardsTitleEvent');
+  const titleDate = q('#awardsTitleDate');
+  const titleOrg = q('#awardsTitleOrg');
+  const titleThanks = q('#awardsTitleThanks');
   const fx = q('#awardsFx');
 
   let lamps = [];
@@ -166,12 +273,31 @@ export function createAwardsController({ root, getLiveEntries, isSampleLive }) {
   let index = 0;
   let step = 0;
   let animating = false;
-  /** @type {null | { scores: number[], step: number }} */
+  /** @type {null | { scoresByWorst: Record<number,number|undefined>, revealOrder: number[], count: number, step: number, scores: number[] }} */
   let soloAnon = null;
   let chromeHideTimer = 0;
   let usingTestData = false;
+  /** @type {'demo'|'live'|'rehearsal'} */
+  let runMode = 'live';
+  let liveLocked = false;
   let started = false;
   let open = false;
+
+  function readConfig() {
+    if (typeof getPresentationConfig === 'function') {
+      try {
+        return getPresentationConfig();
+      } catch {
+        /* fall through */
+      }
+    }
+    return loadPresentationConfig();
+  }
+
+  function setLiveLock(on) {
+    liveLocked = !!on;
+    if (typeof onLiveLockChange === 'function') onLiveLockChange(liveLocked);
+  }
 
   function setStatus(msg) {
     statusEl.textContent = msg || '';
@@ -200,6 +326,11 @@ export function createAwardsController({ root, getLiveEntries, isSampleLive }) {
       if (el) el.textContent = '';
     });
     anonNote?.classList.remove('on');
+    if (titleCard) titleCard.hidden = true;
+    if (titleThanks) {
+      titleThanks.textContent = '';
+      titleThanks.hidden = true;
+    }
     // Ensure anonymous panel never carries names
     anonEl.setAttribute('aria-label', 'WORST scores (anonymous, no names)');
   }
@@ -208,10 +339,10 @@ export function createAwardsController({ root, getLiveEntries, isSampleLive }) {
     return sequence[index] || null;
   }
 
-  function activeAnonScores() {
-    if (soloAnon) return soloAnon.scores;
+  function activeAnonItem() {
+    if (soloAnon) return soloAnon;
     const d = currentItem();
-    return d && d.kind === 'anon' ? d.scores.slice() : [];
+    return d && d.kind === 'anon' ? d : null;
   }
 
   function activeAnonStep() {
@@ -220,36 +351,49 @@ export function createAwardsController({ root, getLiveEntries, isSampleLive }) {
     return d && d.kind === 'anon' ? step : 0;
   }
 
-  function isAnonContext() {
-    return !!soloAnon || currentItem()?.kind === 'anon';
+  function nextNonTopLabel() {
+    for (let i = index + 1; i < sequence.length; i += 1) {
+      const x = sequence[i];
+      if (x.kind === 'top') return `第${x.rank}位`;
+      if (x.kind === 'ending') return 'ENDING';
+      if (x.kind === 'opening') return 'OPENING';
+      if (x.kind === 'anon') return 'WORST';
+    }
+    return null;
   }
 
   function updateChromeLabels() {
     const d = currentItem();
+    const anon = activeAnonItem();
     const anonStep = activeAnonStep();
     const atStart = !soloAnon && index === 0 && step === 0;
     backBtn.disabled = animating || (soloAnon ? anonStep === 0 : atStart);
+    nextBtn.disabled = animating;
 
     if (soloAnon || (d && d.kind === 'anon')) {
-      if (anonStep === WORST_STEP.PRE) {
-        nextBtn.textContent = 'WORST 1 を発表 ▶';
+      const count = anon?.count || MAX_WORST_COUNT;
+      const order = anon?.revealOrder || worstRevealOrder(count, 'countdown');
+      const lineupAt = worstLineupStep(count);
+      if (anonStep === 0) {
+        const first = order[0];
+        nextBtn.textContent = `WORST ${first} を発表 ▶`;
         setStatus('WORST発表前（氏名は出しません）');
-      } else if (anonStep === WORST_STEP.SOLO_1) {
-        nextBtn.textContent = 'WORST 2 を発表 ▶';
-        setStatus('WORST 1 表示中');
-      } else if (anonStep === WORST_STEP.SOLO_2) {
-        nextBtn.textContent = 'WORST 3 を発表 ▶';
-        setStatus('WORST 2 表示中');
-      } else if (anonStep === WORST_STEP.SOLO_3) {
-        nextBtn.textContent = 'WORST一覧 ▶';
-        setStatus('WORST 3 表示中');
-      } else if (anonStep === WORST_STEP.LINEUP) {
+      } else if (anonStep >= 1 && anonStep <= count) {
+        const shown = order[anonStep - 1];
+        if (anonStep < count) {
+          nextBtn.textContent = `WORST ${order[anonStep]} を発表 ▶`;
+        } else {
+          nextBtn.textContent = 'WORST一覧 ▶';
+        }
+        setStatus(`WORST ${shown} 表示中（氏名なし）`);
+      } else if (anonStep >= lineupAt) {
         if (soloAnon) {
           nextBtn.textContent = 'WORSTを閉じる ▶';
           setStatus('WORST一覧（氏名なし）');
         } else if (index < sequence.length - 1) {
-          nextBtn.textContent = 'TOP5表彰へ ▶';
-          setStatus('WORST一覧 → 次はTOP5');
+          const nxt = nextNonTopLabel() || '次へ';
+          nextBtn.textContent = `${nxt}へ ▶`;
+          setStatus('WORST一覧 → 次スライド');
         } else {
           nextBtn.textContent = '発表完了';
           nextBtn.disabled = true;
@@ -257,7 +401,6 @@ export function createAwardsController({ root, getLiveEntries, isSampleLive }) {
           return;
         }
       }
-      nextBtn.disabled = animating;
       return;
     }
 
@@ -267,35 +410,94 @@ export function createAwardsController({ root, getLiveEntries, isSampleLive }) {
       return;
     }
 
+    if (d.kind === 'opening') {
+      nextBtn.textContent = index < sequence.length - 1 ? '次へ ▶' : '発表完了';
+      nextBtn.disabled = index >= sequence.length - 1;
+      setStatus('OPENING');
+      return;
+    }
+
+    if (d.kind === 'ending') {
+      nextBtn.textContent = '発表完了（終了ボタンで閉じる）';
+      nextBtn.disabled = true;
+      setStatus('ENDING · ループしません');
+      return;
+    }
+
     if (step === 0) nextBtn.textContent = `① 第${d.rank}位を発表 ▶`;
     else if (step === 1) nextBtn.textContent = '② スコア発表 ▶';
     else if (step === 2) nextBtn.textContent = '③ 受賞者発表 ▶';
     else if (step === 3) {
-      nextBtn.textContent = d.rank === 1 ? '④ Grand Finale ▶' : `次の順位へ（第${d.rank - 1}位） ▶`;
-    } else {
-      nextBtn.textContent = '表彰完了 ✓';
-      nextBtn.disabled = true;
-      setStatus('Congratulations!');
+      if (d.rank === 1) nextBtn.textContent = '④ Grand Finale ▶';
+      else {
+        const nxt = nextNonTopLabel();
+        nextBtn.textContent = nxt ? `次へ（${nxt}） ▶` : '次へ ▶';
+      }
+    } else if (step === 4) {
+      // After Finale — may continue (countup) or finish
+      const nxt = nextNonTopLabel();
+      if (nxt) {
+        nextBtn.textContent = `Finale後 · ${nxt}へ ▶`;
+        setStatus('Grand Finale · 続行可');
+      } else {
+        nextBtn.textContent = '表彰完了 ✓';
+        nextBtn.disabled = true;
+        setStatus('Congratulations!');
+      }
       return;
     }
     nextBtn.disabled = animating;
     setStatus(`第${d.rank}位 · ステップ ${step}/3${d.rank === 1 && step >= 3 ? '（Finale可）' : ''}`);
   }
 
+  function fillTitleCard(settings, { ending = false } = {}) {
+    if (!titleCard) return;
+    const s = settings || {};
+    const setText = (el, v) => {
+      if (!el) return;
+      const t = String(v || '').trim();
+      el.textContent = t;
+      el.hidden = !t;
+    };
+    setText(titleMain, s.mainTitle);
+    setText(titleSub, s.subTitle);
+    setText(titleEvent, s.eventName);
+    setText(titleDate, s.date);
+    setText(titleOrg, s.organizer);
+    if (ending) {
+      const ty = String(s.thankYou || '').trim();
+      if (titleThanks) {
+        titleThanks.textContent = ty || 'Thank you';
+        titleThanks.hidden = false;
+      }
+    } else if (titleThanks) {
+      titleThanks.textContent = '';
+      titleThanks.hidden = true;
+    }
+    titleCard.hidden = false;
+    titleCard.classList.add('on');
+  }
+
   function prepareItem() {
     clearVisuals();
     step = 0;
     soloAnon = null;
+    const d = currentItem();
+    if (d?.kind === 'opening') fillTitleCard(d.settings, { ending: false });
+    if (d?.kind === 'ending') fillTitleCard(d.settings, { ending: true });
     updateChromeLabels();
   }
 
   /**
    * WORST staged reveal (never names / emblems).
-   * @param {number} targetStep WORST_STEP.*
-   * @param {number[]} scores snapshot order [3rd-lowest, 2nd-lowest, lowest]
+   * Solo order follows revealOrder; then lineup of all 1..count.
    */
-  function showAnonAtStep(targetStep, scores) {
-    const ranks = worstRanksFromLowest3(scores);
+  function showAnonAtStep(targetStep, item) {
+    const count = item?.count || MAX_WORST_COUNT;
+    const order = item?.revealOrder || worstRevealOrder(count, 'countdown');
+    const ranks = item?.scoresByWorst || worstRanksFromLowest3(item?.scores || []);
+    const lineupAt = worstLineupStep(count);
+
     // Never write names into this panel
     nameEl.textContent = '';
     nameEl.classList.remove('on');
@@ -305,6 +507,7 @@ export function createAwardsController({ root, getLiveEntries, isSampleLive }) {
     scoreBox.classList.remove('on');
     platinumEl.classList.remove('on');
     valueEl.textContent = '';
+    if (titleCard) titleCard.hidden = true;
 
     if (worstSolo) worstSolo.hidden = true;
     if (worstLineup) worstLineup.hidden = true;
@@ -313,7 +516,7 @@ export function createAwardsController({ root, getLiveEntries, isSampleLive }) {
       if (el) el.textContent = '';
     });
 
-    if (targetStep <= WORST_STEP.PRE) {
+    if (targetStep <= 0) {
       anonEl.classList.remove('on');
       anonNote?.classList.remove('on');
       return;
@@ -324,19 +527,21 @@ export function createAwardsController({ root, getLiveEntries, isSampleLive }) {
 
     const fmt = (v) => (v == null ? '' : Number(v).toLocaleString('ja-JP'));
 
-    if (targetStep === WORST_STEP.SOLO_1 || targetStep === WORST_STEP.SOLO_2 || targetStep === WORST_STEP.SOLO_3) {
-      const n = targetStep; // 1..3
+    if (targetStep >= 1 && targetStep <= count) {
+      const n = order[targetStep - 1];
       if (worstSolo) worstSolo.hidden = false;
       if (worstLabel) worstLabel.textContent = `WORST ${n}`;
       if (worstScoreEl) worstScoreEl.textContent = fmt(ranks[n]);
       return;
     }
 
-    if (targetStep === WORST_STEP.LINEUP) {
+    if (targetStep >= lineupAt) {
       if (worstLineup) worstLineup.hidden = false;
-      if (worstNums[1]) worstNums[1].textContent = fmt(ranks[1]);
-      if (worstNums[2]) worstNums[2].textContent = fmt(ranks[2]);
-      if (worstNums[3]) worstNums[3].textContent = fmt(ranks[3]);
+      for (let i = 1; i <= MAX_WORST_COUNT; i += 1) {
+        const row = worstLineupRows[i];
+        if (row) row.hidden = i > count;
+        if (worstNums[i]) worstNums[i].textContent = i <= count ? fmt(ranks[i]) : '';
+      }
     }
   }
 
@@ -389,11 +594,12 @@ export function createAwardsController({ root, getLiveEntries, isSampleLive }) {
     if (animating) return;
     started = true;
 
-    // Independent reference-score module (staged, names never enter DOM)
+    // Independent WORST-only module (staged, names never enter DOM)
     if (soloAnon) {
-      if (soloAnon.step < 4) {
+      const maxStep = worstLineupStep(soloAnon.count);
+      if (soloAnon.step < maxStep) {
         soloAnon.step += 1;
-        showAnonAtStep(soloAnon.step, soloAnon.scores);
+        showAnonAtStep(soloAnon.step, soloAnon);
         updateChromeLabels();
         return;
       }
@@ -401,6 +607,8 @@ export function createAwardsController({ root, getLiveEntries, isSampleLive }) {
       clearVisuals();
       const d = currentItem();
       if (d && d.kind === 'top' && step > 0) showTopAtStep(step, { animateLed: false });
+      else if (d?.kind === 'opening') fillTitleCard(d.settings);
+      else if (d?.kind === 'ending') fillTitleCard(d.settings, { ending: true });
       updateChromeLabels();
       return;
     }
@@ -408,10 +616,24 @@ export function createAwardsController({ root, getLiveEntries, isSampleLive }) {
     const d = currentItem();
     if (!d) return;
 
+    if (d.kind === 'opening') {
+      if (index < sequence.length - 1) {
+        index += 1;
+        prepareItem();
+      }
+      return;
+    }
+
+    if (d.kind === 'ending') {
+      // No loop — close via 終了 button only
+      return;
+    }
+
     if (d.kind === 'anon') {
-      if (step < 4) {
+      const maxStep = worstLineupStep(d.count);
+      if (step < maxStep) {
         step += 1;
-        showAnonAtStep(step, d.scores);
+        showAnonAtStep(step, d);
         updateChromeLabels();
         return;
       }
@@ -442,6 +664,12 @@ export function createAwardsController({ root, getLiveEntries, isSampleLive }) {
         step = 4;
         updateChromeLabels();
       }
+    } else if (step === 4) {
+      // Countup: Finale first, then continue to remaining ranks / ending
+      if (index < sequence.length - 1) {
+        index += 1;
+        prepareItem();
+      }
     }
   }
 
@@ -451,12 +679,14 @@ export function createAwardsController({ root, getLiveEntries, isSampleLive }) {
     if (soloAnon) {
       if (soloAnon.step > 0) {
         soloAnon.step -= 1;
-        showAnonAtStep(soloAnon.step, soloAnon.scores);
+        showAnonAtStep(soloAnon.step, soloAnon);
       } else {
         soloAnon = null;
         clearVisuals();
         const d = currentItem();
         if (d && d.kind === 'top' && step > 0) showTopAtStep(step, { animateLed: false });
+        else if (d?.kind === 'opening') fillTitleCard(d.settings);
+        else if (d?.kind === 'ending') fillTitleCard(d.settings, { ending: true });
       }
       updateChromeLabels();
       return;
@@ -465,10 +695,29 @@ export function createAwardsController({ root, getLiveEntries, isSampleLive }) {
     const d = currentItem();
     if (!d) return;
 
+    if (d.kind === 'opening' || d.kind === 'ending') {
+      if (index === 0) return;
+      index -= 1;
+      const prev = currentItem();
+      if (prev.kind === 'anon') {
+        step = worstLineupStep(prev.count);
+        clearVisuals();
+        showAnonAtStep(step, prev);
+        updateChromeLabels();
+      } else if (prev.kind === 'top') {
+        step = prev.rank === 1 ? 4 : 3;
+        showTopAtStep(step, { animateLed: false });
+        updateChromeLabels();
+      } else {
+        prepareItem();
+      }
+      return;
+    }
+
     if (step > 0) {
       step -= 1;
       if (d.kind === 'anon') {
-        showAnonAtStep(step, d.scores);
+        showAnonAtStep(step, d);
       } else if (step === 0) {
         clearVisuals();
       } else {
@@ -482,13 +731,20 @@ export function createAwardsController({ root, getLiveEntries, isSampleLive }) {
     index -= 1;
     const prev = currentItem();
     if (prev.kind === 'anon') {
-      step = 4;
+      step = worstLineupStep(prev.count);
       clearVisuals();
-      showAnonAtStep(4, prev.scores);
+      showAnonAtStep(step, prev);
+    } else if (prev.kind === 'opening') {
+      step = 0;
+      clearVisuals();
+      fillTitleCard(prev.settings);
+    } else if (prev.kind === 'ending') {
+      step = 0;
+      clearVisuals();
+      fillTitleCard(prev.settings, { ending: true });
     } else {
-      // Land on name reveal of previous rank
-      step = 3;
-      showTopAtStep(3, { animateLed: false });
+      step = prev.rank === 1 ? 4 : 3;
+      showTopAtStep(step, { animateLed: false });
     }
     updateChromeLabels();
   }
@@ -500,7 +756,9 @@ export function createAwardsController({ root, getLiveEntries, isSampleLive }) {
     step = 0;
     started = false;
     prepareItem();
-    setStatus(usingTestData ? 'テストデータ · 最初から' : '本番スナップショット · 最初から');
+    const modeLabel =
+      runMode === 'demo' ? 'DEMO' : runMode === 'rehearsal' ? 'REHEARSAL' : 'LIVE';
+    setStatus(`${modeLabel} · 最初から`);
   }
 
   function requestReset() {
@@ -508,23 +766,36 @@ export function createAwardsController({ root, getLiveEntries, isSampleLive }) {
       hardReset();
       return;
     }
-    const live = !usingTestData && !(isSampleLive && isSampleLive());
+    const live = runMode === 'live' && !usingTestData;
     if (live) {
       const ok = confirm(
-        '本番発表の途中です。最初からやり直しますか？\n（誤操作防止の確認です。データ自体は消えません）'
+        'LIVE発表の途中です。最初からやり直しますか？\n（誤操作防止の確認です。データ自体は消えません）'
       );
       if (!ok) return;
     } else if (started) {
-      if (!confirm('予行演習を最初からに戻しますか？')) return;
+      if (!confirm('発表を最初からに戻しますか？')) return;
     }
     hardReset();
   }
 
-  function applySnapshot(snap, { test = false, includeLowestFirst = false } = {}) {
+  function applySnapshot(snap, { test = false, deck = null, includeLowestFirst = false } = {}) {
     snapshot = snap;
     usingTestData = !!test;
-    sampleBanner.hidden = !test;
-    sequence = buildAwardsSequence(snap, { includeLowestFirst });
+    if (sampleBanner) sampleBanner.hidden = !(test || runMode === 'demo');
+    if (modeBanner) {
+      modeBanner.hidden = false;
+      modeBanner.textContent =
+        runMode === 'demo'
+          ? 'DEMO MODE — 架空データ（本番と分離）'
+          : runMode === 'rehearsal'
+            ? 'REHEARSAL — 読取専用'
+            : 'LIVE MODE — 開始時点で確定';
+    }
+    if (deck) {
+      sequence = buildAwardsSequence(snap, { deck });
+    } else {
+      sequence = buildAwardsSequence(snap, { includeLowestFirst });
+    }
     hardReset();
     if (!sequence.length) {
       setStatus('表彰対象がありません');
@@ -532,49 +803,87 @@ export function createAwardsController({ root, getLiveEntries, isSampleLive }) {
     }
   }
 
-  function beginFromEntries(entries, { test = false } = {}) {
-    const includeLowestFirst = !!(includeLowCheck && includeLowCheck.checked);
-    const pf = preflightAwards(entries);
+  function beginFromEntries(entries, { test = false, mode = 'live' } = {}) {
+    runMode = mode === 'demo' ? 'demo' : mode === 'rehearsal' ? 'rehearsal' : 'live';
+    const cfg = readConfig();
+    const playable = enabledPlayableSlides(cfg);
+    const hasWorst = playable.some((s) => s.type === 'worst');
+    const hasBest = playable.some((s) => s.type === 'best');
+    const worstSlide = playable.find((s) => s.type === 'worst');
+    const bestSlide = playable.find((s) => s.type === 'best');
+    const lowCount = hasWorst
+      ? clampWorstCount(worstSlide.settings?.count)
+      : MAX_WORST_COUNT;
+    const topCount = hasBest ? clampBestCount(bestSlide.settings?.count) : MAX_BEST_COUNT;
+
+    // Legacy checkbox when deck has no worst: optional include
+    let deck = playable;
+    if (!hasWorst && includeLowCheck?.checked) {
+      deck = [
+        {
+          type: 'worst',
+          enabled: true,
+          settings: { count: MAX_WORST_COUNT, order: 'countdown' }
+        },
+        ...playable
+      ];
+    }
+
+    const pf = validatePresentationStart(entries, cfg, { mode: runMode });
+    // If we injected legacy worst, re-validate counts lightly via same helpers
     if (!pf.ok) {
-      alert(`表彰を開始できません:\n- ${pf.blockers.join('\n- ')}`);
+      alert(`発表を開始できません:\n- ${pf.blockers.join('\n- ')}`);
       return false;
     }
     if (pf.warnings.length) {
       const ok = confirm(
-        `開始前の確認が必要です:\n- ${pf.warnings.join('\n- ')}\n\n同点は自動では決めません。このままスナップショットを固定して開始しますか？`
+        `開始前の確認:\n- ${pf.warnings.join('\n- ')}\n\n同点は自動では決めません。このまま開始しますか？`
       );
       if (!ok) return false;
     }
-    const snap = freezeAwardsSnapshot(entries);
-    applySnapshot(snap, { test, includeLowestFirst });
+
+    const snap = freezeAwardsSnapshot(entries, { topCount, lowCount });
+    applySnapshot(snap, { test: test || runMode === 'demo', deck });
+    if (runMode === 'live') setLiveLock(true);
+    else setLiveLock(false);
     return true;
   }
 
-  function openAwards({ test = false } = {}) {
+  /**
+   * @param {{ test?: boolean, mode?: 'demo'|'live'|'rehearsal' }} opts
+   */
+  function openAwards({ test = false, mode } = {}) {
+    const resolvedMode = mode || (test ? 'demo' : 'live');
     let entries;
-    if (test) {
+    if (resolvedMode === 'demo' || test) {
       entries = buildSampleEntries(30);
     } else {
       entries = typeof getLiveEntries === 'function' ? getLiveEntries() : [];
     }
-    if (!beginFromEntries(entries, { test })) return false;
+    if (!beginFromEntries(entries, { test: resolvedMode === 'demo' || test, mode: resolvedMode })) {
+      return false;
+    }
     open = true;
     soloAnon = null;
     root.classList.add('open');
     root.classList.remove('venue', 'chrome-visible', 'is-fullscreen');
     root.setAttribute('aria-hidden', 'false');
     document.body.style.overflow = 'hidden';
-    // Clean venue look by default; operator reveals chrome via edge hover / 操作 button
     hideChromeSoon(0);
     return true;
   }
 
   function closeAwards() {
     if (animating) return;
+    if (runMode === 'live' && started) {
+      const ok = confirm('LIVE発表を終了しますか？\n（スナップショットは破棄されます。測定データは残ります）');
+      if (!ok) return;
+    }
     clearVisuals();
     soloAnon = null;
     setLedDebug(false);
     open = false;
+    setLiveLock(false);
     root.classList.remove('open', 'venue', 'chrome-visible', 'is-fullscreen');
     root.setAttribute('aria-hidden', 'true');
     document.body.style.overflow = '';
@@ -779,8 +1088,16 @@ export function createAwardsController({ root, getLiveEntries, isSampleLive }) {
     nameEl.classList.remove('on');
     badge.alt = '';
     badge.classList.remove('on');
-    soloAnon = { scores: snapshot.lowest3Scores.slice(), step: 0 };
-    showAnonAtStep(0, soloAnon.scores);
+    const count = clampWorstCount(snapshot.lowCount || MAX_WORST_COUNT);
+    const byLabel = snapshot.worstByLabel || worstRanksFromLowest3(snapshot.lowest3Scores);
+    soloAnon = {
+      scores: snapshot.lowest3Scores.slice(),
+      scoresByWorst: pickWorstLabels(byLabel, count),
+      revealOrder: worstRevealOrder(count, 'countdown'),
+      count,
+      step: 0
+    };
+    showAnonAtStep(0, soloAnon);
     updateChromeLabels();
     showChrome(3500);
   }
@@ -949,12 +1266,23 @@ export function createAwardsController({ root, getLiveEntries, isSampleLive }) {
   return {
     open: openAwards,
     close: closeAwards,
-    preflightAwards,
+    isLiveLocked: () => liveLocked,
+    getMode: () => runMode,
     freezeAwardsSnapshot,
     buildAwardsSequence,
     /** @internal test helpers */
-    _state: () => ({ index, step, animating, sequence, usingTestData, snapshot, soloAnon })
+    _state: () => ({
+      index,
+      step,
+      animating,
+      sequence,
+      usingTestData,
+      snapshot,
+      soloAnon,
+      runMode,
+      liveLocked
+    })
   };
 }
 
-export { preflightAwards, freezeAwardsSnapshot, withRanks, buildSampleEntries };
+export { freezeAwardsSnapshot, buildSampleEntries };

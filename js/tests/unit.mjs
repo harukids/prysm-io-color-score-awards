@@ -4,6 +4,8 @@ import {
   withRanks,
   fifthBoundaryTie,
   lowestBoundaryTie,
+  bestBoundaryTie,
+  bestWorstOverlap,
   colorCounts,
   isPlatinum,
   GLOBAL_PCT,
@@ -12,7 +14,25 @@ import {
   lampCountForScore,
   buildSampleEntries
 } from '../ranking.js';
-import { buildAwardsSequence, anonVisibleScoreCount, worstRanksFromLowest3, WORST_STEP } from '../awards.js';
+import {
+  buildAwardsSequence,
+  anonVisibleScoreCount,
+  worstRanksFromLowest3,
+  WORST_STEP,
+  worstLineupStep
+} from '../awards.js';
+import {
+  MAX_BEST_COUNT,
+  MAX_WORST_COUNT,
+  bestRevealOrder,
+  clampBestCount,
+  clampWorstCount,
+  defaultPresentationConfig,
+  enabledPlayableSlides,
+  normalizePresentationConfig,
+  worstRevealOrder
+} from '../presentation-config.js';
+import { validatePresentationStart } from '../presentation-validate.js';
 
 let failed = 0;
 function assert(cond, msg) {
@@ -50,6 +70,7 @@ const tie5 = withRanks(
   }))
 );
 assert(fifthBoundaryTie(tie5), '5th boundary tie');
+assert(bestBoundaryTie(tie5, 5), 'bestBoundaryTie alias');
 
 const lowTie = withRanks([
   { id: '1', name: 'a', score: 900 },
@@ -61,10 +82,11 @@ const lowTie = withRanks([
   { id: '7', name: 'g', score: 80 },
   { id: '8', name: 'h', score: 50 }
 ]);
-// 3rd-lowest (100) ties with 4th-lowest (100) → boundary ambiguous
 assert(lowestBoundaryTie(lowTie, 3), 'lowest-3 boundary tie');
 
 assert(lampCountForScore(150) === 3 && lampCountForScore(1000) === 18, 'lamp counts');
+assert(MAX_WORST_COUNT === 3 && MAX_BEST_COUNT === 5, 'centralized max counts');
+assert(clampWorstCount(99) === 3 && clampBestCount(0) === 1, 'clamp counts');
 
 const sample = buildSampleEntries(30);
 const snap = freezeAwardsSnapshot(sample);
@@ -72,9 +94,29 @@ assert(snap.topCeremony.length === 5 && snap.topCeremony[0].rank === 5, 'ceremon
 assert(snap.topCeremony[4].rank === 1, 'ceremony ends with 1st');
 assert(snap.lowest3Scores.length === 3, 'lowest3 scores frozen');
 assert(!('name' in snap.lowest3[0]), 'lowest3 snapshot has no name field');
+assert(snap.worstByLabel[1] === snap.lowest3Scores[2], 'worstByLabel 1 = lowest');
+assert(snap.worstByLabel[3] === snap.lowest3Scores[0], 'worstByLabel 3 = 3rd-lowest');
+
+assert(
+  JSON.stringify(worstRevealOrder(3, 'countdown')) === JSON.stringify([3, 2, 1]),
+  'worst CD order 3→2→1'
+);
+assert(
+  JSON.stringify(worstRevealOrder(3, 'countup')) === JSON.stringify([1, 2, 3]),
+  'worst CU order 1→2→3'
+);
+assert(
+  JSON.stringify(bestRevealOrder(5, 'countdown')) === JSON.stringify([5, 4, 3, 2, 1]),
+  'best CD order'
+);
+assert(
+  JSON.stringify(bestRevealOrder(5, 'countup')) === JSON.stringify([1, 2, 3, 4, 5]),
+  'best CU order'
+);
 
 const seq = buildAwardsSequence(snap, { includeLowestFirst: true });
 assert(seq[0].kind === 'anon' && !('name' in seq[0]), 'anon module has no name');
+assert(seq[0].revealOrder[0] === 3 && seq[0].scoresByWorst[1] === snap.worstByLabel[1], 'anon CD + scoresByWorst');
 assert(seq[1].rank === 5 && seq[5].rank === 1, 'sequence 5→1 after anon');
 assert(
   anonVisibleScoreCount(0) === 0 &&
@@ -89,6 +131,28 @@ assert(
 const wr = worstRanksFromLowest3([95, 70, 42]);
 assert(wr[1] === 42 && wr[2] === 70 && wr[3] === 95, 'WORST 1 = lowest score');
 assert(WORST_STEP.SOLO_1 === 1 && WORST_STEP.LINEUP === 4, 'WORST_STEP editable constants');
+assert(worstLineupStep(2) === 3 && worstLineupStep(1) === 2, 'lineup step scales with count');
+
+const seqCu = buildAwardsSequence(snap, {
+  includeLowestFirst: false,
+  bestCount: 3,
+  bestOrder: 'countup'
+});
+assert(seqCu[0].rank === 1 && seqCu[2].rank === 3 && seqCu.length === 3, 'best countup top3');
+
+const cfg = defaultPresentationConfig();
+const playable = enabledPlayableSlides(cfg);
+assert(
+  playable.map((s) => s.type).join(',') === 'opening,worst,best,ending',
+  'default playable phase1 slides'
+);
+
+const deckSeq = buildAwardsSequence(snap, { deck: playable });
+assert(deckSeq[0].kind === 'opening', 'deck starts with opening');
+assert(deckSeq.some((x) => x.kind === 'anon'), 'deck includes worst');
+assert(deckSeq.filter((x) => x.kind === 'top').length === 5, 'deck includes best5');
+assert(deckSeq[deckSeq.length - 1].kind === 'ending', 'deck ends with ending');
+assert(!deckSeq.some((x) => x.kind === 'anon' && 'name' in x), 'deck anon never has name');
 
 const pfEmpty = preflightAwards([]);
 assert(!pfEmpty.ok && pfEmpty.blockers.length, 'preflight empty');
@@ -103,7 +167,26 @@ const pfTie = preflightAwards(
     score: i < 4 ? 900 - i : 500
   }))
 );
-assert(pfTie.ok && pfTie.warnings.some((w) => w.includes('5位')), 'preflight warns 5th tie');
+assert(pfTie.ok && pfTie.warnings.some((w) => /BEST|5位/.test(w)), 'preflight warns boundary tie');
+
+const tiny = buildSampleEntries(4);
+const liveBlock = validatePresentationStart(tiny, cfg, { mode: 'live' });
+assert(!liveBlock.ok, 'LIVE blocks when too few people for best+worst');
+
+const demoSoft = validatePresentationStart(tiny, cfg, { mode: 'demo' });
+assert(demoSoft.ok || demoSoft.warnings.length, 'DEMO softens count issues');
+
+const overlapEntries = withRanks(buildSampleEntries(6));
+const overlap = bestWorstOverlap(overlapEntries, { topCount: 5, lowCount: 3 });
+assert(overlap.length > 0, 'detect best/worst overlap on small set');
+
+const liveOverlap = validatePresentationStart(buildSampleEntries(6), cfg, { mode: 'live' });
+assert(!liveOverlap.ok && liveOverlap.blockers.some((b) => /重な/.test(b) || /同じ人/.test(b) || /少なくとも/.test(b)), 'LIVE blocks overlap or count');
+
+const norm = normalizePresentationConfig({
+  slides: [{ type: 'worst', enabled: true, settings: { count: 99, order: 'nope' } }]
+});
+assert(norm.slides[0].settings.count === 3 && norm.slides[0].settings.order === 'countdown', 'normalize clamps worst');
 
 const counts = colorCounts([
   { score: 100 },

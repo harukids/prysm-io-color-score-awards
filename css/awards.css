@@ -182,15 +182,25 @@
   font-size: 0.92rem;
 }
 
-.awards-chrome .sample-banner {
+.awards-chrome .sample-banner,
+.awards-chrome .mode-banner {
   width: 100%;
   padding: 8px 12px;
   border-radius: 8px;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+}
+
+.awards-chrome .sample-banner {
   background: rgba(244, 230, 76, 0.16);
   color: #ffe9a8;
   border: 1px solid rgba(244, 230, 76, 0.35);
-  font-weight: 700;
-  letter-spacing: 0.04em;
+}
+
+.awards-chrome .mode-banner {
+  background: rgba(56, 165, 255, 0.14);
+  color: #b7dcff;
+  border: 1px solid rgba(56, 165, 255, 0.35);
 }
 
 .awards-chrome label.check {
@@ -559,4 +569,81 @@
   .awards-stage .reveal {
     transition: none;
   }
+}
+
+/* OPENING / ENDING title card — unapproved preview design */
+.awards-stage .title-card {
+  position: absolute;
+  inset: 0;
+  z-index: 6;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 1.2cqw;
+  text-align: center;
+  padding: 4cqw;
+  pointer-events: none;
+  opacity: 0;
+  transition: opacity 0.45s ease;
+  background:
+    radial-gradient(ellipse at 50% 40%, rgba(20, 40, 90, 0.35), transparent 55%),
+    linear-gradient(180deg, rgba(5, 8, 18, 0.15), rgba(5, 8, 18, 0.55));
+}
+
+.awards-stage .title-card[hidden] {
+  display: none !important;
+}
+
+.awards-stage .title-card.on {
+  opacity: 1;
+}
+
+.awards-stage .title-main {
+  margin: 0;
+  font-family: Syne, "Zen Kaku Gothic New", sans-serif;
+  font-size: 7.5cqw;
+  font-weight: 800;
+  letter-spacing: 0.08em;
+  line-height: 1;
+  color: #f4f7ff;
+  text-shadow: 0 0 40px rgba(120, 180, 255, 0.35);
+}
+
+.awards-stage .title-sub {
+  margin: 0;
+  font-size: 2.6cqw;
+  font-weight: 600;
+  letter-spacing: 0.35em;
+  color: #c9d6ef;
+}
+
+.awards-stage .title-thanks {
+  margin: 2cqw 0 0;
+  font-family: Georgia, "Times New Roman", serif;
+  font-size: 4.2cqw;
+  font-style: italic;
+  letter-spacing: 0.06em;
+  color: #ffe9b0;
+  text-shadow: 0 0 24px rgba(255, 210, 120, 0.35);
+}
+
+.awards-stage .title-meta {
+  margin: 0;
+  font-size: 1.6cqw;
+  letter-spacing: 0.12em;
+  color: #9aabc8;
+}
+
+.awards-stage .title-preview-note {
+  position: absolute;
+  right: 2.2cqw;
+  bottom: 2cqw;
+  margin: 0;
+  font-size: 1.1cqw;
+  letter-spacing: 0.08em;
+  color: rgba(255, 220, 140, 0.7);
+  border: 1px solid rgba(255, 220, 140, 0.35);
+  padding: 0.4cqw 0.8cqw;
+  border-radius: 999px;
 }
