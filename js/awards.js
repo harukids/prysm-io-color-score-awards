@@ -89,9 +89,24 @@ export function buildAwardsSequence(snapshot, { includeLowestFirst = false } = {
   return seq;
 }
 
+/**
+ * Staged lowest-3 (reference scores) reveal.
+ * step 0=pre, 1=title, 2=3rd-lowest, 3=+2nd-lowest, 4=all three.
+ * @param {number} step
+ */
+export function anonVisibleScoreCount(step) {
+  if (step <= 1) return 0;
+  if (step === 2) return 1;
+  if (step === 3) return 2;
+  return 3;
+}
+
 export function createAwardsController({ root, getLiveEntries, isSampleLive }) {
   const q = (sel) => root.querySelector(sel);
   const stage = q('.awards-stage');
+  const stageWrap = q('[data-awards-fs-target]') || stage?.parentElement;
+  const chromeEl = q('[data-awards-chrome]') || q('#awardsChrome');
+  const menuBtn = q('[data-awards-menu]');
   const nextBtn = q('[data-awards-next]');
   const backBtn = q('[data-awards-back]');
   const resetBtn = q('[data-awards-reset]');
@@ -108,7 +123,10 @@ export function createAwardsController({ root, getLiveEntries, isSampleLive }) {
   const nameEl = q('#awardsName');
   const platinumEl = q('#awardsPlatinum');
   const anonEl = q('#awardsAnon');
-  const anonScoresEl = q('#awardsAnonScores');
+  const anonTitle = q('#awardsAnonTitle');
+  const anonKicker = q('#awardsAnonKicker');
+  const anonNote = q('#awardsAnonNote');
+  const anonSlots = [...root.querySelectorAll('[data-anon-slot]')];
   const fx = q('#awardsFx');
 
   let lamps = [];
@@ -118,6 +136,9 @@ export function createAwardsController({ root, getLiveEntries, isSampleLive }) {
   let index = 0;
   let step = 0;
   let animating = false;
+  /** @type {null | { scores: number[], step: number }} */
+  let soloAnon = null;
+  let chromeHideTimer = 0;
   let usingTestData = false;
   let started = false;
   let open = false;
@@ -141,40 +162,77 @@ export function createAwardsController({ root, getLiveEntries, isSampleLive }) {
     valueEl.textContent = '';
     nameEl.textContent = '';
     nameEl.style.fontSize = '';
-    anonScoresEl.textContent = '';
+    anonSlots.forEach((el) => {
+      el.textContent = '';
+      el.classList.remove('on');
+    });
+    anonTitle?.classList.remove('on');
+    anonKicker?.classList.remove('on');
+    anonNote?.classList.remove('on');
     // Ensure anonymous panel never carries names
-    anonEl.setAttribute('aria-label', '本日の下位3スコア（氏名非公開）');
+    anonEl.setAttribute('aria-label', '本日のカラースコア（氏名非公開）');
   }
 
   function currentItem() {
     return sequence[index] || null;
   }
 
+  function activeAnonScores() {
+    if (soloAnon) return soloAnon.scores;
+    const d = currentItem();
+    return d && d.kind === 'anon' ? d.scores.slice() : [];
+  }
+
+  function activeAnonStep() {
+    if (soloAnon) return soloAnon.step;
+    const d = currentItem();
+    return d && d.kind === 'anon' ? step : 0;
+  }
+
+  function isAnonContext() {
+    return !!soloAnon || currentItem()?.kind === 'anon';
+  }
+
   function updateChromeLabels() {
     const d = currentItem();
-    const atStart = index === 0 && step === 0;
-    backBtn.disabled = animating || atStart;
+    const anonStep = activeAnonStep();
+    const atStart = !soloAnon && index === 0 && step === 0;
+    backBtn.disabled = animating || (soloAnon ? anonStep === 0 : atStart);
+
+    if (soloAnon || (d && d.kind === 'anon')) {
+      if (anonStep === 0) {
+        nextBtn.textContent = '参考スコアタイトル ▶';
+        setStatus('参考スコア発表前（氏名は出しません）');
+      } else if (anonStep === 1) {
+        nextBtn.textContent = 'スコア①を表示 ▶';
+        setStatus('タイトル表示中');
+      } else if (anonStep === 2) {
+        nextBtn.textContent = 'スコア②を追加 ▶';
+        setStatus('参考スコア 1/3');
+      } else if (anonStep === 3) {
+        nextBtn.textContent = 'スコア③を追加 ▶';
+        setStatus('参考スコア 2/3');
+      } else if (anonStep === 4) {
+        if (soloAnon) {
+          nextBtn.textContent = '参考スコアを閉じる ▶';
+          setStatus('参考スコア 3/3（氏名なし）');
+        } else if (index < sequence.length - 1) {
+          nextBtn.textContent = 'TOP5表彰へ ▶';
+          setStatus('参考スコア 3/3 → 次はTOP5');
+        } else {
+          nextBtn.textContent = '発表完了';
+          nextBtn.disabled = true;
+          setStatus('参考スコア表示中（氏名なし）');
+          return;
+        }
+      }
+      nextBtn.disabled = animating;
+      return;
+    }
 
     if (!d) {
       nextBtn.textContent = 'データなし';
       nextBtn.disabled = true;
-      return;
-    }
-
-    if (d.kind === 'anon') {
-      if (step === 0) {
-        nextBtn.textContent = '下位3スコアを発表 ▶';
-        nextBtn.disabled = animating;
-        setStatus('匿名発表前');
-      } else if (index < sequence.length - 1) {
-        nextBtn.textContent = 'TOP5へ ▶';
-        nextBtn.disabled = animating;
-        setStatus('下位3スコア表示中（氏名なし）');
-      } else {
-        nextBtn.textContent = '発表完了';
-        nextBtn.disabled = true;
-        setStatus('下位3スコア表示中（氏名なし）');
-      }
       return;
     }
 
@@ -196,15 +254,52 @@ export function createAwardsController({ root, getLiveEntries, isSampleLive }) {
   function prepareItem() {
     clearVisuals();
     step = 0;
+    soloAnon = null;
     updateChromeLabels();
   }
 
-  function showAnonInstant() {
-    const d = currentItem();
-    if (!d || d.kind !== 'anon') return;
-    // Scores only — never names
-    anonScoresEl.textContent = d.scores.join('　 /　 ');
+  /**
+   * Soft staged reveal for reference scores (never names / emblems).
+   * @param {number} targetStep
+   * @param {number[]} scores ordered [3rd-lowest, 2nd-lowest, lowest]
+   */
+  function showAnonAtStep(targetStep, scores) {
+    const list = Array.isArray(scores) ? scores : [];
+    // Never write names into this panel
+    nameEl.textContent = '';
+    nameEl.classList.remove('on');
+    badge.removeAttribute('src');
+    badge.alt = '';
+    badge.classList.remove('on');
+    scoreBox.classList.remove('on');
+    platinumEl.classList.remove('on');
+    valueEl.textContent = '';
+
+    anonSlots.forEach((el) => {
+      el.textContent = '';
+      el.classList.remove('on');
+    });
+    anonTitle?.classList.remove('on');
+    anonKicker?.classList.remove('on');
+    anonNote?.classList.remove('on');
+
+    if (targetStep <= 0) {
+      anonEl.classList.remove('on');
+      return;
+    }
+
     anonEl.classList.add('on');
+    anonKicker?.classList.add('on');
+    anonTitle?.classList.add('on');
+    anonNote?.classList.add('on');
+
+    const n = anonVisibleScoreCount(targetStep);
+    for (let i = 0; i < n && i < anonSlots.length; i += 1) {
+      const v = list[i];
+      if (v == null) continue;
+      anonSlots[i].textContent = Number(v).toLocaleString('ja-JP');
+      anonSlots[i].classList.add('on');
+    }
   }
 
   function showTopAtStep(targetStep, { animateLed = false } = {}) {
@@ -254,25 +349,35 @@ export function createAwardsController({ root, getLiveEntries, isSampleLive }) {
 
   function advance() {
     if (animating) return;
-    const d = currentItem();
-    if (!d) return;
     started = true;
 
-    // If independent lowest-3 overlay is showing over a TOP item, clear it then continue.
-    if (d.kind === 'top' && anonEl.classList.contains('on')) {
-      anonEl.classList.remove('on');
-      anonScoresEl.textContent = '';
-      if (step > 0) showTopAtStep(step, { animateLed: false });
+    // Independent reference-score module (staged, names never enter DOM)
+    if (soloAnon) {
+      if (soloAnon.step < 4) {
+        soloAnon.step += 1;
+        showAnonAtStep(soloAnon.step, soloAnon.scores);
+        updateChromeLabels();
+        return;
+      }
+      soloAnon = null;
+      clearVisuals();
+      const d = currentItem();
+      if (d && d.kind === 'top' && step > 0) showTopAtStep(step, { animateLed: false });
       updateChromeLabels();
       return;
     }
 
+    const d = currentItem();
+    if (!d) return;
+
     if (d.kind === 'anon') {
-      if (step === 0) {
-        showAnonInstant();
-        step = 1;
+      if (step < 4) {
+        step += 1;
+        showAnonAtStep(step, d.scores);
         updateChromeLabels();
-      } else if (index < sequence.length - 1) {
+        return;
+      }
+      if (index < sequence.length - 1) {
         index += 1;
         prepareItem();
       }
@@ -304,27 +409,32 @@ export function createAwardsController({ root, getLiveEntries, isSampleLive }) {
 
   function goBack() {
     if (animating) return;
-    const d = currentItem();
-    if (!d) return;
 
-    // Independent lowest-3 overlay: one Back only dismisses it (does not rewind TOP step).
-    if (d.kind === 'top' && anonEl.classList.contains('on')) {
-      anonEl.classList.remove('on');
-      anonScoresEl.textContent = '';
-      if (step > 0) showTopAtStep(step, { animateLed: false });
+    if (soloAnon) {
+      if (soloAnon.step > 0) {
+        soloAnon.step -= 1;
+        showAnonAtStep(soloAnon.step, soloAnon.scores);
+      } else {
+        soloAnon = null;
+        clearVisuals();
+        const d = currentItem();
+        if (d && d.kind === 'top' && step > 0) showTopAtStep(step, { animateLed: false });
+      }
       updateChromeLabels();
       return;
     }
 
+    const d = currentItem();
+    if (!d) return;
+
     if (step > 0) {
       step -= 1;
       if (d.kind === 'anon') {
+        showAnonAtStep(step, d.scores);
+      } else if (step === 0) {
         clearVisuals();
-        if (step >= 1) showAnonInstant();
       } else {
-        // Instant restore without LED re-animation
-        if (step === 0) clearVisuals();
-        else showTopAtStep(step, { animateLed: false });
+        showTopAtStep(step, { animateLed: false });
       }
       updateChromeLabels();
       return;
@@ -334,18 +444,19 @@ export function createAwardsController({ root, getLiveEntries, isSampleLive }) {
     index -= 1;
     const prev = currentItem();
     if (prev.kind === 'anon') {
-      step = 1;
+      step = 4;
       clearVisuals();
-      showAnonInstant();
+      showAnonAtStep(4, prev.scores);
     } else {
-      // Land on name reveal of previous rank (or finale if 1st completed — we land on name)
-      step = prev.rank === 1 ? 3 : 3;
+      // Land on name reveal of previous rank
+      step = 3;
       showTopAtStep(3, { animateLed: false });
     }
     updateChromeLabels();
   }
 
   function hardReset() {
+    soloAnon = null;
     clearVisuals();
     index = 0;
     step = 0;
@@ -410,19 +521,23 @@ export function createAwardsController({ root, getLiveEntries, isSampleLive }) {
     }
     if (!beginFromEntries(entries, { test })) return false;
     open = true;
+    soloAnon = null;
     root.classList.add('open');
-    root.classList.remove('venue');
+    root.classList.remove('venue', 'chrome-visible', 'is-fullscreen');
     root.setAttribute('aria-hidden', 'false');
     document.body.style.overflow = 'hidden';
+    // Clean venue look by default; operator reveals chrome via edge hover / 操作 button
+    hideChromeSoon(0);
     return true;
   }
 
   function closeAwards() {
     if (animating) return;
     clearVisuals();
+    soloAnon = null;
     setLedDebug(false);
     open = false;
-    root.classList.remove('open', 'venue');
+    root.classList.remove('open', 'venue', 'chrome-visible', 'is-fullscreen');
     root.setAttribute('aria-hidden', 'true');
     document.body.style.overflow = '';
     exitElementFullscreen().catch(() => {});
@@ -483,11 +598,31 @@ export function createAwardsController({ root, getLiveEntries, isSampleLive }) {
     }
   }
 
+  function showChrome(ms = 3000) {
+    root.classList.add('chrome-visible');
+    root.classList.remove('venue');
+    clearTimeout(chromeHideTimer);
+    if (ms > 0) {
+      chromeHideTimer = setTimeout(() => {
+        if (!chromeEl?.matches(':focus-within')) hideChromeSoon(0);
+      }, ms);
+    }
+  }
+
+  function hideChromeSoon(delay = 0) {
+    clearTimeout(chromeHideTimer);
+    const run = () => {
+      root.classList.remove('chrome-visible');
+      root.classList.add('venue');
+      setLedDebug(false);
+    };
+    if (delay > 0) chromeHideTimer = setTimeout(run, delay);
+    else run();
+  }
+
   function toggleVenueChrome() {
-    const enteringVenue = !root.classList.contains('venue');
-    root.classList.toggle('venue');
-    // Venue view must never show LED debug marks or the opt-in toggle chrome.
-    if (enteringVenue) setLedDebug(false);
+    if (root.classList.contains('chrome-visible')) hideChromeSoon(0);
+    else showChrome(4000);
   }
 
   function isIosLike() {
@@ -543,22 +678,21 @@ export function createAwardsController({ root, getLiveEntries, isSampleLive }) {
   }
 
   function enterFullscreenFallback(reason) {
-    if (!root.classList.contains('venue')) {
-      root.classList.add('venue');
-      setLedDebug(false);
-    }
+    hideChromeSoon(0);
     const tip = isIosLike()
-      ? 'iPhone/iPadのSafariはブラウザ全画面に制限があります。「会場ビュー」で操作UIを隠しました。横向き表示を推奨します。'
-      : 'この環境ではブラウザ全画面を開始できません。「会場ビュー」で操作UIを隠しました。MacのChrome/Safariでは再試行するか、ブラウザ自体の全画面も併用してください。';
+      ? 'iPhone/iPadのSafariはブラウザ全画面に制限があります。操作パネルを隠し、横向き表示を推奨します。「操作」ボタンでパネル再表示できます。'
+      : 'この環境ではブラウザ全画面を開始できません。操作パネルを隠しました。MacのChrome/Safariで再試行するか、ブラウザ自体の全画面も併用してください。';
     setStatus(reason ? `${tip}（${reason}）` : tip);
   }
 
   async function requestFullscreen() {
-    // Toggle off if already fullscreen
+    // Toggle off if already fullscreen — do not reset ceremony step/LEDs
     if (getFullscreenElement()) {
       try {
         await exitElementFullscreen();
-        setStatus('全画面を終了しました');
+        root.classList.remove('is-fullscreen');
+        if (fullBtn) fullBtn.textContent = '全画面';
+        setStatus('全画面を終了しました（進行位置はそのまま）');
       } catch {
         setStatus('全画面を終了できませんでした');
       }
@@ -570,8 +704,9 @@ export function createAwardsController({ root, getLiveEntries, isSampleLive }) {
       return;
     }
 
-    // Prefer the stage (projection framing). Fall back to the whole awards root.
-    const targets = [stage, root].filter(Boolean);
+    hideChromeSoon(0);
+    // Prefer slide wrapper (letterboxed). Fall back to stage, then root.
+    const targets = [stageWrap, stage, root].filter(Boolean);
     let lastMsg = '';
     for (const el of targets) {
       const req = fullscreenRequestFn(el);
@@ -579,12 +714,13 @@ export function createAwardsController({ root, getLiveEntries, isSampleLive }) {
       try {
         const ret = req.call(el);
         if (ret && typeof ret.then === 'function') await ret;
-        // Some webkit paths resolve before fullscreenElement is set
         if (!getFullscreenElement()) {
           await new Promise((r) => setTimeout(r, 50));
         }
         if (getFullscreenElement()) {
-          setStatus('全画面表示中（Esc またはもう一度「全画面」で終了）');
+          root.classList.add('is-fullscreen');
+          if (fullBtn) fullBtn.textContent = '全画面終了';
+          setStatus('全画面表示中（Esc または「全画面終了」／進行は維持）');
           return;
         }
         lastMsg = 'fullscreenElement未設定';
@@ -600,14 +736,15 @@ export function createAwardsController({ root, getLiveEntries, isSampleLive }) {
       setStatus('先に表彰を開始してください');
       return;
     }
-    // Hide TOP name from DOM while anonymous module is up (no names in DOM/aria for this view).
+    // Staged solo module — scores only, never names
     nameEl.textContent = '';
     nameEl.classList.remove('on');
     badge.alt = '';
-    const scores = snapshot.lowest3Scores.slice();
-    anonScoresEl.textContent = scores.join('　 /　 ');
-    anonEl.classList.add('on');
-    setStatus('下位3スコア（氏名非公開・独立モジュール）');
+    badge.classList.remove('on');
+    soloAnon = { scores: snapshot.lowest3Scores.slice(), step: 0 };
+    showAnonAtStep(0, soloAnon.scores);
+    updateChromeLabels();
+    showChrome(3500);
   }
 
   function onKey(e) {
@@ -624,8 +761,16 @@ export function createAwardsController({ root, getLiveEntries, isSampleLive }) {
       e.preventDefault();
       if (!backBtn.disabled) goBack();
     } else if (e.key === 'Escape') {
-      if (root.classList.contains('venue')) toggleVenueChrome();
-      else closeAwards();
+      e.preventDefault();
+      if (getFullscreenElement()) {
+        exitElementFullscreen().catch(() => {});
+        return;
+      }
+      if (root.classList.contains('chrome-visible')) {
+        hideChromeSoon(0);
+        return;
+      }
+      closeAwards();
     }
   }
 
@@ -692,17 +837,24 @@ export function createAwardsController({ root, getLiveEntries, isSampleLive }) {
       }
     });
 
+    // Panel clicks must never advance the ceremony
+    chromeEl?.addEventListener('click', (e) => e.stopPropagation());
+    chromeEl?.addEventListener('pointerdown', (e) => e.stopPropagation());
+
     nextBtn.addEventListener('click', (e) => {
       e.stopPropagation();
       advance();
+      showChrome(3500);
     });
     backBtn.addEventListener('click', (e) => {
       e.stopPropagation();
       goBack();
+      showChrome(3500);
     });
     resetBtn.addEventListener('click', (e) => {
       e.stopPropagation();
       requestReset();
+      showChrome(3500);
     });
     closeBtn.addEventListener('click', (e) => {
       e.stopPropagation();
@@ -721,14 +873,33 @@ export function createAwardsController({ root, getLiveEntries, isSampleLive }) {
       e.stopPropagation();
       showLowestOnly();
     });
+    menuBtn?.addEventListener('click', (e) => {
+      e.stopPropagation();
+      toggleVenueChrome();
+    });
+
     stage.addEventListener('click', () => {
       if (!nextBtn.disabled) advance();
     });
+
+    // Reveal chrome when pointer nears bottom/right edge of the slide wrapper
+    stageWrap?.addEventListener('mousemove', (e) => {
+      if (!open) return;
+      const rect = stageWrap.getBoundingClientRect();
+      const nearRight = e.clientX > rect.right - 96;
+      const nearBottom = e.clientY > rect.bottom - 96;
+      if (nearRight || nearBottom) showChrome(3000);
+    });
+
     document.addEventListener('keydown', onKey);
     const onFsChange = () => {
       if (!open) return;
-      if (getFullscreenElement()) {
-        setStatus('全画面表示中（Esc またはもう一度「全画面」で終了）');
+      const fs = !!getFullscreenElement();
+      root.classList.toggle('is-fullscreen', fs);
+      if (fullBtn) fullBtn.textContent = fs ? '全画面終了' : '全画面';
+      if (fs) {
+        hideChromeSoon(0);
+        setStatus('全画面表示中（Esc または「全画面終了」／進行は維持）');
       }
     };
     document.addEventListener('fullscreenchange', onFsChange);
@@ -744,7 +915,7 @@ export function createAwardsController({ root, getLiveEntries, isSampleLive }) {
     freezeAwardsSnapshot,
     buildAwardsSequence,
     /** @internal test helpers */
-    _state: () => ({ index, step, animating, sequence, usingTestData, snapshot })
+    _state: () => ({ index, step, animating, sequence, usingTestData, snapshot, soloAnon })
   };
 }
 

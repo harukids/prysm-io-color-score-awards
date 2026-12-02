@@ -15,10 +15,6 @@
   display: flex;
 }
 
-.awards-root.venue .awards-chrome {
-  display: none;
-}
-
 /* Venue / normal show: never show LED index marks */
 .awards-root.venue .lamp-debug,
 .awards-root:not(.led-debug) .lamp-debug {
@@ -42,17 +38,110 @@
   padding: 8px 0 0;
 }
 
-.awards-chrome {
-  flex: 0 0 auto;
+/* Letterbox wrapper = fullscreen target (video-player style) */
+.awards-stage-wrap {
+  position: relative;
+  flex: 1 1 auto;
+  min-height: 0;
+  width: 100%;
   display: flex;
-  flex-wrap: wrap;
-  gap: 8px;
   align-items: center;
-  padding: 10px 12px;
-  background: rgba(8, 12, 22, 0.96);
-  border-bottom: 1px solid rgba(180, 210, 255, 0.12);
-  max-height: 42vh;
+  justify-content: center;
+  padding: 0;
+  background: #000;
+  overflow: hidden;
+}
+
+.awards-stage {
+  /* Lock to background pixel aspect (1672×941) — no stretch */
+  --awards-ar: 1672 / 941;
+  position: relative;
+  width: min(100%, calc(100dvh * 1672 / 941));
+  max-width: 100%;
+  max-height: 100%;
+  aspect-ratio: var(--awards-ar);
+  height: auto;
+  container-type: inline-size;
+  overflow: hidden;
+  background: #101522;
+  cursor: pointer;
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+/* Fullscreen the slide wrapper only; keep stage aspect + black bars */
+.awards-stage-wrap:fullscreen,
+.awards-stage-wrap:-webkit-full-screen {
+  width: 100% !important;
+  height: 100% !important;
+  max-width: none !important;
+  max-height: none !important;
+  padding: 0 !important;
+  background: #000 !important;
+  display: flex !important;
+  align-items: center;
+  justify-content: center;
+}
+
+.awards-stage-wrap:fullscreen .awards-stage,
+.awards-stage-wrap:-webkit-full-screen .awards-stage {
+  width: min(100vw, calc(100vh * 1672 / 941));
+  max-width: 100vw;
+  max-height: 100vh;
+  height: auto;
+  aspect-ratio: var(--awards-ar);
+}
+
+/* Auto-hide operator chrome (inside FS target so controls remain available) */
+.awards-chrome {
+  position: absolute;
+  right: max(10px, env(safe-area-inset-right));
+  bottom: max(10px, env(safe-area-inset-bottom));
+  z-index: 30;
+  display: grid;
+  gap: 8px;
+  width: min(440px, calc(100% - 20px));
+  max-height: min(52vh, 420px);
   overflow: auto;
+  padding: 12px;
+  border-radius: 14px;
+  border: 1px solid rgba(180, 210, 255, 0.18);
+  background: rgba(8, 12, 22, 0.94);
+  box-shadow: 0 12px 40px rgba(0, 0, 0, 0.45);
+  opacity: 0;
+  pointer-events: none;
+  transform: translateY(8px);
+  transition: opacity 0.25s ease, transform 0.25s ease;
+}
+
+.awards-root.chrome-visible .awards-chrome,
+.awards-chrome:focus-within {
+  opacity: 1;
+  pointer-events: auto;
+  transform: none;
+}
+
+.awards-menu-fab {
+  position: absolute;
+  right: max(12px, env(safe-area-inset-right));
+  bottom: max(12px, env(safe-area-inset-bottom));
+  z-index: 31;
+  padding: 8px 12px;
+  border-radius: 999px;
+  border: 1px solid rgba(180, 210, 255, 0.28);
+  background: rgba(10, 16, 28, 0.72);
+  color: #d7e3f4;
+  font: inherit;
+  font-size: 0.85rem;
+  letter-spacing: 0.06em;
+  cursor: pointer;
+  opacity: 0.55;
+  transition: opacity 0.2s ease;
+}
+
+.awards-menu-fab:hover,
+.awards-root.chrome-visible .awards-menu-fab {
+  opacity: 0.95;
 }
 
 .awards-chrome .btn-row {
@@ -110,61 +199,6 @@
   align-items: center;
   color: #c9d0df;
   font-size: 0.9rem;
-}
-
-.awards-stage-wrap {
-  flex: 1 1 auto;
-  min-height: 0;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  padding: 8px;
-  background: #000;
-}
-
-.awards-stage {
-  /* Lock to background pixel aspect (1672×941), not generic 16:9 */
-  --awards-ar: 1672 / 941;
-  position: relative;
-  width: min(100%, calc((100dvh - 8px) * 1672 / 941));
-  max-height: 100%;
-  aspect-ratio: var(--awards-ar);
-  container-type: inline-size;
-  overflow: hidden;
-  background: #101522;
-  cursor: pointer;
-  user-select: none;
-  -webkit-user-select: none;
-}
-
-.awards-stage:fullscreen,
-.awards-stage:-webkit-full-screen {
-  width: 100% !important;
-  max-width: none !important;
-  height: 100% !important;
-  max-height: none !important;
-  aspect-ratio: auto;
-  display: block;
-  background: #000;
-  margin: 0;
-  border-radius: 0;
-}
-
-/* Fallback when the whole awards root is the fullscreen element */
-.awards-root:fullscreen,
-.awards-root:-webkit-full-screen {
-  display: flex !important;
-  flex-direction: column;
-  width: 100%;
-  height: 100%;
-  inset: 0;
-  background: #05070f;
-}
-
-.awards-root:fullscreen .awards-stage-wrap,
-.awards-root:-webkit-full-screen .awards-stage-wrap {
-  flex: 1 1 auto;
-  min-height: 0;
 }
 
 /* Background + LED overlay share one absolute fill box (resize/fullscreen locked). */
@@ -331,28 +365,74 @@
   text-shadow: 0 0 12px white;
 }
 
+/* Soft prism veil for reference scores — not a harsh dump overlay */
 .awards-stage .anonymous {
   position: absolute;
   inset: 0;
   z-index: 5;
-  background: rgba(5, 9, 20, 0.98);
   display: flex;
   flex-direction: column;
   align-items: center;
   justify-content: center;
-  gap: 4cqw;
+  gap: 2.2cqw;
+  padding: 6cqw 8cqw;
   pointer-events: none;
-  font-size: 3cqw;
+  background:
+    radial-gradient(ellipse at 50% 35%, rgba(120, 170, 255, 0.14), transparent 55%),
+    linear-gradient(180deg, rgba(5, 9, 20, 0.42), rgba(6, 10, 22, 0.72));
+  opacity: 0;
+  transition: opacity 0.7s ease;
 }
 
-.awards-stage .anonymous strong {
-  font: 7cqw Georgia, "Times New Roman", serif;
-  letter-spacing: 0.02em;
+.awards-stage .anonymous.on {
+  opacity: 1;
 }
 
-.awards-stage .anonymous small {
-  font-size: 1.8cqw;
-  color: #c9d0df;
+.awards-stage .anon-kicker {
+  margin: 0;
+  font-size: 1.5cqw;
+  letter-spacing: 0.42em;
+  color: #c9d8ef;
+  text-shadow: 0 0 18px rgba(170, 210, 255, 0.35);
+}
+
+.awards-stage .anon-title {
+  margin: 0;
+  font-size: 4.2cqw;
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  color: #f4f7fc;
+  text-shadow: 0 0 24px rgba(180, 210, 255, 0.35);
+}
+
+.awards-stage .anon-score-list {
+  list-style: none;
+  margin: 1.5cqw 0 0;
+  padding: 0;
+  display: grid;
+  gap: 1.4cqw;
+  min-width: min(46cqw, 70%);
+  text-align: center;
+}
+
+.awards-stage .anon-score {
+  margin: 0;
+  font: 6.2cqw Georgia, "Times New Roman", serif;
+  letter-spacing: 0.04em;
+  color: #eef4ff;
+  text-shadow: 0 0 18px rgba(198, 217, 255, 0.45);
+  transform: translateY(0.6cqw);
+}
+
+.awards-stage .anon-score.on {
+  transform: none;
+}
+
+.awards-stage .anon-note {
+  margin: 1cqw 0 0;
+  font-size: 1.6cqw;
+  letter-spacing: 0.18em;
+  color: #aeb9cb;
 }
 
 .awards-stage #awardsFx {

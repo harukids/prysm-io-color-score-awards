@@ -76,6 +76,7 @@
           <button type="button" class="btn primary" id="awardsOpenBtn">表彰モードを開く（16:9）</button>
           <button type="button" class="btn secondary" id="awardsTestBtn">テストデータで予行（本番データは保持）</button>
         </div>
+        <p class="hint">当日の流れ（かんたん）: iPhoneで入力 → JSONバックアップ → Macで読込 → このボタンでWeb表彰。詳しくは運営メモを参照。</p>
         <div class="stats-grid" id="statsGrid"></div>
       </div>
       <div class="glass">
@@ -122,7 +123,7 @@
           <button type="button" class="btn primary" id="awardsOpenBtn2">Web表彰モードを開く</button>
           <button type="button" class="btn secondary" id="exportBtn">PowerPoint を生成（任意・後日用）</button>
         </div>
-        <p class="hint">会場投影は Web表彰モード（承認済みビジュアル）を優先してください。PPTXは別途の補助手段です。</p>
+        <p class="hint">会場投影は Web表彰モードを優先。当日: iPhone入力 → JSON保存 → Macで読込 → Web表彰。PPTXは任意の予備です。</p>
       </div>
       <div class="glass">
         <h2>バックアップ（端末内／運営者用）</h2>
@@ -151,30 +152,7 @@
 
   <!-- Awards venue overlay: visual from reference/PRYSM_Awards_v2.html -->
   <div class="awards-root" id="awardsRoot" aria-hidden="true">
-    <div class="awards-chrome" id="awardsChrome">
-      <div class="sample-banner" data-awards-sample hidden>TEST / SAMPLE DATA — 本番の測定データは変更していません</div>
-      <div class="btn-row">
-        <button type="button" class="primary" data-awards-next>① 第5位を発表 ▶</button>
-        <button type="button" data-awards-back>戻る</button>
-        <button type="button" data-awards-reset>最初から</button>
-        <button type="button" data-awards-anon>下位3のみ表示</button>
-        <button type="button" data-awards-full>全画面</button>
-        <button type="button" data-awards-venue>会場ビュー（操作UI隠す）</button>
-        <button type="button" data-awards-close>閉じる</button>
-      </div>
-      <label class="check"><input type="checkbox" data-awards-include-low> 開始時に下位3を先に発表（TOP5とは独立調整）</label>
-      <details class="awards-led-debug-panel" data-awards-led-debug-panel>
-        <summary>LEDデバッグ（通常はオフ・会場非表示）</summary>
-        <label class="check"><input type="checkbox" data-awards-led-debug> 番号・中心マークを表示</label>
-        <div class="btn-row" data-awards-led-debug-tools hidden>
-          <button type="button" data-awards-lamps-all>全点灯</button>
-          <button type="button" data-awards-lamps-off>全消灯</button>
-          <button type="button" data-awards-lamps-score>スコア通り</button>
-        </div>
-      </details>
-      <div class="awards-status" data-awards-status aria-live="polite"></div>
-    </div>
-    <div class="awards-stage-wrap">
+    <div class="awards-stage-wrap" data-awards-fs-target>
       <main class="awards-stage" tabindex="0" aria-label="表彰ステージ">
         <img class="awards-bg" src="assets/awards/background.png" alt="" width="1672" height="941" draggable="false">
         <!-- SVG lamps injected by js/awards.js -->
@@ -183,12 +161,45 @@
         <div class="name reveal" id="awardsName"></div>
         <div class="platinum reveal" id="awardsPlatinum">✧ PLATINUM ✧</div>
         <div id="awardsFx"><div class="sweep"></div></div>
-        <div class="reveal anonymous" id="awardsAnon" aria-label="本日の下位3スコア（氏名非公開）">
-          <div>本日の下位3スコア</div>
-          <strong id="awardsAnonScores"></strong>
-          <small>氏名非公開</small>
+        <div class="reveal anonymous" id="awardsAnon" aria-label="本日のカラースコア（氏名非公開）">
+          <p class="anon-kicker reveal" id="awardsAnonKicker">COLOR SCORE</p>
+          <h2 class="anon-title reveal" id="awardsAnonTitle">本日のカラースコア</h2>
+          <ul class="anon-score-list" id="awardsAnonScores" aria-live="polite">
+            <li class="anon-score reveal" data-anon-slot="0"></li>
+            <li class="anon-score reveal" data-anon-slot="1"></li>
+            <li class="anon-score reveal" data-anon-slot="2"></li>
+          </ul>
+          <p class="anon-note reveal" id="awardsAnonNote">氏名は発表しません</p>
         </div>
       </main>
+
+      <button type="button" class="awards-menu-fab" data-awards-menu aria-label="操作パネルを表示">操作</button>
+
+      <div class="awards-chrome" id="awardsChrome" data-awards-chrome>
+        <div class="sample-banner" data-awards-sample hidden>TEST / SAMPLE DATA — 本番の測定データは変更していません</div>
+        <div class="btn-row">
+          <button type="button" data-awards-back>戻る</button>
+          <button type="button" class="primary" data-awards-next>① 第5位を発表 ▶</button>
+          <button type="button" data-awards-full title="全画面">全画面</button>
+          <button type="button" data-awards-close>表彰終了</button>
+        </div>
+        <div class="btn-row">
+          <button type="button" data-awards-reset>最初から</button>
+          <button type="button" data-awards-anon>参考スコアのみ</button>
+          <button type="button" data-awards-venue>操作を隠す</button>
+        </div>
+        <label class="check"><input type="checkbox" data-awards-include-low checked> 開始時に参考スコア（下位3）を先に発表</label>
+        <details class="awards-led-debug-panel" data-awards-led-debug-panel>
+          <summary>LEDデバッグ（通常はオフ）</summary>
+          <label class="check"><input type="checkbox" data-awards-led-debug> 番号・中心マークを表示</label>
+          <div class="btn-row" data-awards-led-debug-tools hidden>
+            <button type="button" data-awards-lamps-all>全点灯</button>
+            <button type="button" data-awards-lamps-off>全消灯</button>
+            <button type="button" data-awards-lamps-score>スコア通り</button>
+          </div>
+        </details>
+        <div class="awards-status" data-awards-status aria-live="polite"></div>
+      </div>
     </div>
   </div>
 
