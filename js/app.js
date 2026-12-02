@@ -18,6 +18,7 @@ import {
 } from './ranking.js';
 import { renderCompareChart, renderDistributionCards, renderGauge } from './charts.js';
 import { exportPresentation } from './pptx-export.js';
+import { createAwardsController } from './awards.js';
 
 const $ = (id) => document.getElementById(id);
 
@@ -396,6 +397,26 @@ function bind() {
   });
   $('demoBtn').addEventListener('click', loadDemo);
   $('resetBtn').addEventListener('click', resetAll);
+
+  const awards = createAwardsController({
+    root: $('awardsRoot'),
+    getLiveEntries: () => entries,
+    isSampleLive: () => !!meta.isSample
+  });
+
+  const openLiveAwards = () => {
+    if (awards.open({ test: false })) {
+      toast('表彰モードを開きました（開始時点の順位を固定）');
+    }
+  };
+  const openTestAwards = () => {
+    if (awards.open({ test: true })) {
+      toast('テストデータで予行開始（本番の保存データはそのまま）');
+    }
+  };
+  $('awardsOpenBtn').addEventListener('click', openLiveAwards);
+  $('awardsOpenBtn2').addEventListener('click', openLiveAwards);
+  $('awardsTestBtn').addEventListener('click', openTestAwards);
 }
 
 function registerSW() {

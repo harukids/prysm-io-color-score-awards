@@ -1,0 +1,420 @@
+/* Awards venue view — visual timing/layout from reference/PRYSM_Awards_v2.html */
+
+.awards-root {
+  display: none;
+  position: fixed;
+  inset: 0;
+  z-index: 50;
+  background: #05070f;
+  color: #fff;
+  flex-direction: column;
+  font-family: "Zen Kaku Gothic New", "Hiragino Sans", sans-serif;
+}
+
+.awards-root.open {
+  display: flex;
+}
+
+.awards-root.venue .awards-chrome {
+  display: none;
+}
+
+/* Venue / normal show: never show LED index marks */
+.awards-root.venue .lamp-debug,
+.awards-root:not(.led-debug) .lamp-debug {
+  display: none !important;
+}
+
+.awards-led-debug-panel {
+  width: 100%;
+  color: #9aa8bc;
+  font-size: 0.88rem;
+}
+
+.awards-led-debug-panel > summary {
+  cursor: pointer;
+  color: #91a3b8;
+}
+
+.awards-led-debug-panel[open] {
+  display: grid;
+  gap: 8px;
+  padding: 8px 0 0;
+}
+
+.awards-chrome {
+  flex: 0 0 auto;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: center;
+  padding: 10px 12px;
+  background: rgba(8, 12, 22, 0.96);
+  border-bottom: 1px solid rgba(180, 210, 255, 0.12);
+  max-height: 42vh;
+  overflow: auto;
+}
+
+.awards-chrome .btn-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: center;
+}
+
+.awards-chrome button,
+.awards-chrome label {
+  font: inherit;
+}
+
+.awards-chrome button {
+  padding: 10px 14px;
+  border-radius: 10px;
+  border: 1px solid rgba(180, 210, 255, 0.22);
+  background: rgba(24, 36, 56, 0.9);
+  color: #f3f6fb;
+  cursor: pointer;
+}
+
+.awards-chrome button.primary {
+  background: linear-gradient(135deg, #1c3a55, #245a78);
+  border-color: rgba(154, 215, 255, 0.45);
+}
+
+.awards-chrome button:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+.awards-chrome .awards-status {
+  width: 100%;
+  min-height: 1.4em;
+  color: #c9d0df;
+  font-size: 0.92rem;
+}
+
+.awards-chrome .sample-banner {
+  width: 100%;
+  padding: 8px 12px;
+  border-radius: 8px;
+  background: rgba(244, 230, 76, 0.16);
+  color: #ffe9a8;
+  border: 1px solid rgba(244, 230, 76, 0.35);
+  font-weight: 700;
+  letter-spacing: 0.04em;
+}
+
+.awards-chrome label.check {
+  display: inline-flex;
+  gap: 6px;
+  align-items: center;
+  color: #c9d0df;
+  font-size: 0.9rem;
+}
+
+.awards-stage-wrap {
+  flex: 1 1 auto;
+  min-height: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 8px;
+  background: #000;
+}
+
+.awards-stage {
+  /* Lock to background pixel aspect (1672×941), not generic 16:9 */
+  --awards-ar: 1672 / 941;
+  position: relative;
+  width: min(100%, calc((100dvh - 8px) * 1672 / 941));
+  max-height: 100%;
+  aspect-ratio: var(--awards-ar);
+  container-type: inline-size;
+  overflow: hidden;
+  background: #101522;
+  cursor: pointer;
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+.awards-stage:fullscreen,
+.awards-stage:-webkit-full-screen {
+  width: 100vw;
+  max-width: none;
+  height: 100vh;
+  max-height: none;
+  aspect-ratio: auto;
+  display: block;
+  background: #000;
+}
+
+/* Background + LED overlay share one absolute fill box (resize/fullscreen locked). */
+.awards-bg,
+.awards-stage > svg.awards-lamps {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  display: block;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  pointer-events: none;
+}
+
+.awards-bg {
+  object-fit: fill;
+  z-index: 0;
+}
+
+.awards-stage > svg.awards-lamps {
+  z-index: 1;
+  overflow: visible;
+}
+
+.awards-stage .badge,
+.awards-stage .score,
+.awards-stage .name,
+.awards-stage .platinum,
+.awards-stage #awardsFx,
+.awards-stage .anonymous {
+  z-index: 3;
+}
+
+/* Same SVG nodes for unlit + lit — only style changes */
+.awards-stage .lamp {
+  fill: url(#led-unlit);
+  stroke: rgba(220, 230, 245, 0.14);
+  stroke-width: 1.1;
+  opacity: 1;
+  transition: fill 0.2s ease, stroke 0.2s ease, filter 0.25s ease, opacity 0.25s ease;
+  filter: drop-shadow(0 1px 1px rgba(0, 0, 0, 0.65));
+}
+
+.awards-stage .lamp-gloss {
+  fill: url(#led-gloss);
+  opacity: 0.22;
+  pointer-events: none;
+  transition: opacity 0.25s ease;
+}
+
+.awards-stage .lamp.on {
+  fill: var(--lamp);
+  stroke: rgba(255, 255, 255, 0.55);
+  stroke-width: 1.2;
+  filter:
+    drop-shadow(0 0 4px #fff8)
+    drop-shadow(0 0 8px var(--lamp))
+    drop-shadow(0 0 16px var(--lamp));
+}
+
+.awards-stage .lamp.on + .lamp-gloss,
+.awards-stage .lamp-wrap:has(.lamp.on) .lamp-gloss {
+  opacity: 0.7;
+}
+
+/* Opt-in LED debug marks (injected only when enabled) */
+.awards-stage .lamp-debug {
+  display: none;
+  pointer-events: none;
+}
+
+.awards-root.led-debug:not(.venue) .awards-stage .lamp-debug {
+  display: block;
+}
+
+.awards-root.led-debug.all-lamps-on .awards-stage .lamp {
+  fill: var(--lamp);
+  stroke: rgba(255, 255, 255, 0.55);
+  filter:
+    drop-shadow(0 0 4px #fff8)
+    drop-shadow(0 0 8px var(--lamp))
+    drop-shadow(0 0 16px var(--lamp));
+}
+
+.awards-root.led-debug.all-lamps-on .awards-stage .lamp-gloss {
+  opacity: 0.7;
+}
+
+.awards-root.led-debug.all-lamps-off .awards-stage .lamp {
+  fill: url(#led-unlit) !important;
+  stroke: rgba(220, 230, 245, 0.14) !important;
+  filter: drop-shadow(0 1px 1px rgba(0, 0, 0, 0.65)) !important;
+}
+
+.awards-root.led-debug.all-lamps-off .awards-stage .lamp-gloss {
+  opacity: 0.22 !important;
+}
+
+.awards-stage .badge {
+  position: absolute;
+  left: 6%;
+  top: 25%;
+  width: 31%;
+  height: 39%;
+  object-fit: contain;
+  mix-blend-mode: screen;
+  mask-image: radial-gradient(ellipse closest-side, #000 82%, transparent 100%);
+  -webkit-mask-image: radial-gradient(ellipse closest-side, #000 82%, transparent 100%);
+}
+
+.awards-stage .reveal {
+  opacity: 0;
+  transition: opacity 0.7s;
+  pointer-events: none;
+}
+
+.awards-stage .reveal.on {
+  opacity: 1;
+}
+
+.awards-stage .score {
+  position: absolute;
+  left: 43%;
+  width: 42%;
+  top: 34%;
+  text-align: center;
+  font: 12cqw Georgia, "Times New Roman", serif;
+  line-height: 1.02;
+  text-shadow: 0 0 12px #c6d9ff;
+}
+
+.awards-stage .score small {
+  display: block;
+  margin-top: 0.7cqw;
+  font: 1.5cqw sans-serif;
+  letter-spacing: 0.3em;
+}
+
+.awards-stage .name {
+  position: absolute;
+  left: 4%;
+  width: 35%;
+  top: 73%;
+  text-align: center;
+  font-size: clamp(1.4cqw, 3.5cqw, 3.5cqw);
+  font-weight: 600;
+  overflow-wrap: anywhere;
+  word-break: break-word;
+  line-height: 1.15;
+  max-height: 22%;
+  text-shadow: 0 2px 8px #000, 0 0 15px #000;
+}
+
+.awards-stage .platinum {
+  position: absolute;
+  left: 43%;
+  width: 42%;
+  top: 63%;
+  text-align: center;
+  font-size: 2cqw;
+  color: #e6d8ff;
+  text-shadow: 0 0 12px white;
+}
+
+.awards-stage .anonymous {
+  position: absolute;
+  inset: 0;
+  z-index: 5;
+  background: rgba(5, 9, 20, 0.98);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 4cqw;
+  pointer-events: none;
+  font-size: 3cqw;
+}
+
+.awards-stage .anonymous strong {
+  font: 7cqw Georgia, "Times New Roman", serif;
+  letter-spacing: 0.02em;
+}
+
+.awards-stage .anonymous small {
+  font-size: 1.8cqw;
+  color: #c9d0df;
+}
+
+.awards-stage #awardsFx {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  overflow: hidden;
+  mix-blend-mode: screen;
+}
+
+.awards-stage .glint {
+  position: absolute;
+  border-radius: 50%;
+  opacity: 0;
+  background: radial-gradient(circle, #fff 0%, #fff 5%, #fff1cc99 15%, #d8e6ff22 42%, transparent 70%);
+}
+
+.awards-stage .active .glint {
+  animation: awards-glow 1.8s ease-in-out var(--delay) 3 both;
+}
+
+.awards-stage .sweep {
+  position: absolute;
+  inset: -30%;
+  opacity: 0;
+  background: linear-gradient(
+    115deg,
+    transparent 45%,
+    #fff1 48%,
+    #fff8 50%,
+    #cceaff11 52%,
+    transparent 55%
+  );
+}
+
+.awards-stage .active .sweep {
+  animation: awards-sweep 3s ease-in-out both;
+}
+
+@keyframes awards-glow {
+  0%,
+  100% {
+    opacity: 0;
+  }
+  35% {
+    opacity: 0.95;
+  }
+  60% {
+    opacity: 0.18;
+  }
+  75% {
+    opacity: 0.6;
+  }
+}
+
+@keyframes awards-sweep {
+  0% {
+    opacity: 0;
+    transform: translateX(-60%);
+  }
+  40% {
+    opacity: 0.6;
+  }
+  100% {
+    opacity: 0;
+    transform: translateX(60%);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .awards-stage .active .glint {
+    animation: none;
+    opacity: 0.5;
+  }
+  .awards-stage .active .sweep {
+    animation: none;
+  }
+  .awards-stage .lamp {
+    transition: none;
+  }
+  .awards-stage .reveal {
+    transition: none;
+  }
+}

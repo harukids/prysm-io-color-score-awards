@@ -51,6 +51,107 @@ export function fifthBoundaryTie(ranked) {
   return fifthScore === sixthScore;
 }
 
+/** True when the 3rd-lowest score ties with the next higher person (4th-lowest). */
+export function lowestBoundaryTie(ranked, n = 3) {
+  if (ranked.length <= n) return false;
+  const boundaryScore = ranked[ranked.length - n]?.score;
+  const aboveScore = ranked[ranked.length - n - 1]?.score;
+  return boundaryScore === aboveScore;
+}
+
+/** LED lamp count for a score (matches reference/PRYSM_Awards_v2.html). */
+export function lampCountForScore(score) {
+  if (score < 200) return 3;
+  if (score < 300) return 6;
+  if (score < 400) return 9;
+  if (score < 550) return 12;
+  if (score < 750) return 15;
+  return 18;
+}
+
+/**
+ * Freeze TOP5 + lowest3 for awards. Does not mutate live entries.
+ * top5 is ordered for ceremony: 5th → 4th → 3rd → 2nd → 1st.
+ */
+export function freezeAwardsSnapshot(entries, { topCount = 5, lowCount = 3 } = {}) {
+  const ranked = withRanks(entries);
+  const top = topN(ranked, topCount);
+  const low = lowestN(ranked, lowCount);
+  const topCeremony = [...top].sort((a, b) => b.rank - a.rank || a.score - b.score);
+  return {
+    frozenAt: Date.now(),
+    ranked,
+    top5: top.map((x) => ({ id: x.id, name: x.name, score: x.score, rank: x.rank, platinum: x.platinum })),
+    topCeremony: topCeremony.map((x) => ({
+      id: x.id,
+      name: x.name,
+      score: x.score,
+      rank: x.rank,
+      platinum: x.platinum
+    })),
+    lowest3: low.map((x) => ({ id: x.id, score: x.score, rank: x.rank })),
+    lowest3Scores: low.map((x) => x.score)
+  };
+}
+
+/**
+ * Preflight before awards start. Blockers need operator action; warnings need confirm.
+ * Does not auto-break ties.
+ */
+export function preflightAwards(entries, { minForTop = 5, minForLow = 3 } = {}) {
+  const blockers = [];
+  const warnings = [];
+
+  if (!Array.isArray(entries) || entries.length === 0) {
+    blockers.push('測定データがありません。');
+    return { ok: false, blockers, warnings };
+  }
+
+  const emptyNames = entries.filter((x) => !x?.name || !String(x.name).trim());
+  if (emptyNames.length) blockers.push(`氏名が空の記録が ${emptyNames.length} 件あります。`);
+
+  const badScores = entries.filter(
+    (x) => !Number.isInteger(x?.score) || x.score < 0 || x.score > 1200
+  );
+  if (badScores.length) blockers.push(`不正なスコアが ${badScores.length} 件あります。`);
+
+  const nameMap = new Map();
+  for (const x of entries) {
+    const key = String(x.name || '').trim();
+    if (!key) continue;
+    nameMap.set(key, (nameMap.get(key) || 0) + 1);
+  }
+  const dups = [...nameMap.entries()].filter(([, n]) => n > 1).map(([n]) => n);
+  if (dups.length) {
+    warnings.push(`同姓同名の可能性があります: ${dups.slice(0, 5).join('、')}${dups.length > 5 ? ' ほか' : ''}`);
+  }
+
+  if (entries.length < minForTop) {
+    blockers.push(`TOP${minForTop}発表には少なくとも ${minForTop} 人必要です（現在 ${entries.length} 人）。`);
+  } else if (entries.length < minForTop + minForLow) {
+    warnings.push(
+      `人数が少なめです（${entries.length} 人）。下位${minForLow}とTOP${minForTop}が重なる可能性があります。`
+    );
+  }
+
+  const ranked = withRanks(entries);
+  if (fifthBoundaryTie(ranked)) {
+    warnings.push('5位と6位が同点です。表彰対象を運営で決めてから開始してください（自動では決めません）。');
+  }
+  if (lowestBoundaryTie(ranked, minForLow)) {
+    warnings.push(
+      `下位${minForLow}の境界が同点です。匿名発表の対象スコアを運営で確認してください（自動では決めません）。`
+    );
+  }
+
+  const top = topN(ranked, minForTop);
+  if (top.some((x) => !String(x.name || '').trim())) {
+    blockers.push('TOP表彰対象に氏名のない人が含まれています。');
+  }
+
+  return { ok: blockers.length === 0, blockers, warnings, ranked };
+}
+
 export function colorCounts(entries) {
   const counts = [0, 0, 0, 0, 0, 0];
   let platinum = 0;

@@ -3,10 +3,16 @@ import {
   bandIndex,
   withRanks,
   fifthBoundaryTie,
+  lowestBoundaryTie,
   colorCounts,
   isPlatinum,
-  GLOBAL_PCT
+  GLOBAL_PCT,
+  freezeAwardsSnapshot,
+  preflightAwards,
+  lampCountForScore,
+  buildSampleEntries
 } from '../ranking.js';
+import { buildAwardsSequence } from '../awards.js';
 
 let failed = 0;
 function assert(cond, msg) {
@@ -44,6 +50,47 @@ const tie5 = withRanks(
   }))
 );
 assert(fifthBoundaryTie(tie5), '5th boundary tie');
+
+const lowTie = withRanks([
+  { id: '1', name: 'a', score: 900 },
+  { id: '2', name: 'b', score: 800 },
+  { id: '3', name: 'c', score: 700 },
+  { id: '4', name: 'd', score: 600 },
+  { id: '5', name: 'e', score: 100 },
+  { id: '6', name: 'f', score: 100 },
+  { id: '7', name: 'g', score: 80 },
+  { id: '8', name: 'h', score: 50 }
+]);
+// 3rd-lowest (100) ties with 4th-lowest (100) → boundary ambiguous
+assert(lowestBoundaryTie(lowTie, 3), 'lowest-3 boundary tie');
+
+assert(lampCountForScore(150) === 3 && lampCountForScore(1000) === 18, 'lamp counts');
+
+const sample = buildSampleEntries(30);
+const snap = freezeAwardsSnapshot(sample);
+assert(snap.topCeremony.length === 5 && snap.topCeremony[0].rank === 5, 'ceremony order 5th first');
+assert(snap.topCeremony[4].rank === 1, 'ceremony ends with 1st');
+assert(snap.lowest3Scores.length === 3, 'lowest3 scores frozen');
+assert(!('name' in snap.lowest3[0]), 'lowest3 snapshot has no name field');
+
+const seq = buildAwardsSequence(snap, { includeLowestFirst: true });
+assert(seq[0].kind === 'anon' && !('name' in seq[0]), 'anon module has no name');
+assert(seq[1].rank === 5 && seq[5].rank === 1, 'sequence 5→1 after anon');
+
+const pfEmpty = preflightAwards([]);
+assert(!pfEmpty.ok && pfEmpty.blockers.length, 'preflight empty');
+
+const pfOk = preflightAwards(sample);
+assert(pfOk.ok, 'preflight sample ok');
+
+const pfTie = preflightAwards(
+  Array.from({ length: 8 }, (_, i) => ({
+    id: String(i),
+    name: `n${i}`,
+    score: i < 4 ? 900 - i : 500
+  }))
+);
+assert(pfTie.ok && pfTie.warnings.some((w) => w.includes('5位')), 'preflight warns 5th tie');
 
 const counts = colorCounts([
   { score: 100 },
