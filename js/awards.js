@@ -32,41 +32,23 @@ const LAMP_SVG = `<svg class="awards-lamps" viewBox="0 0 1672 941" preserveAspec
   </linearGradient>
 </defs>
 <g class="lamp-wrap" data-lamp="1"><rect class="lamp" data-lamp="1" data-band="red" data-color="#ff2549" height="20.0" rx="10.0" width="54.0" x="795.8073" y="616.1460" transform="rotate(-127.500000 822.8073 626.1460)" style="--lamp:#ff2549"></rect><rect class="lamp-gloss" height="9.0000" rx="7.0000" width="42.1200" x="801.7473" y="617.7460" transform="rotate(-127.500000 822.8073 626.1460)"></rect></g>
-<g class="lamp-debug" data-lamp-debug="1"><circle cx="822.8073" cy="626.1460" r="3.5" fill="none" stroke="#fff" stroke-width="1.5"/><text x="830.8073" y="618.1460" fill="#fff" font-size="22" font-family="sans-serif">1</text></g>
 <g class="lamp-wrap" data-lamp="2"><rect class="lamp" data-lamp="2" data-band="red" data-color="#ff2549" height="20.0" rx="10.0" width="54.0" x="756.3884" y="547.8704" transform="rotate(-112.500000 783.3884 557.8704)" style="--lamp:#ff2549"></rect><rect class="lamp-gloss" height="9.0000" rx="7.0000" width="42.1200" x="762.3284" y="549.4704" transform="rotate(-112.500000 783.3884 557.8704)"></rect></g>
-<g class="lamp-debug" data-lamp-debug="2"><circle cx="783.3884" cy="557.8704" r="3.5" fill="none" stroke="#fff" stroke-width="1.5"/><text x="791.3884" y="549.8704" fill="#fff" font-size="22" font-family="sans-serif">2</text></g>
 <g class="lamp-wrap" data-lamp="3"><rect class="lamp" data-lamp="3" data-band="red" data-color="#ff2549" height="20.0" rx="10.0" width="54.0" x="735.9837" y="471.7189" transform="rotate(-97.500000 762.9837 481.7189)" style="--lamp:#ff2549"></rect><rect class="lamp-gloss" height="9.0000" rx="7.0000" width="42.1200" x="741.9237" y="473.3189" transform="rotate(-97.500000 762.9837 481.7189)"></rect></g>
-<g class="lamp-debug" data-lamp-debug="3"><circle cx="762.9837" cy="481.7189" r="3.5" fill="none" stroke="#fff" stroke-width="1.5"/><text x="770.9837" y="473.7189" fill="#fff" font-size="22" font-family="sans-serif">3</text></g>
 <g class="lamp-wrap" data-lamp="4"><rect class="lamp" data-lamp="4" data-band="orange" data-color="#ff922c" height="20.0" rx="10.0" width="54.0" x="735.9837" y="392.8811" transform="rotate(-82.500000 762.9837 402.8811)" style="--lamp:#ff922c"></rect><rect class="lamp-gloss" height="9.0000" rx="7.0000" width="42.1200" x="741.9237" y="394.4811" transform="rotate(-82.500000 762.9837 402.8811)"></rect></g>
-<g class="lamp-debug" data-lamp-debug="4"><circle cx="762.9837" cy="402.8811" r="3.5" fill="none" stroke="#fff" stroke-width="1.5"/><text x="770.9837" y="394.8811" fill="#fff" font-size="22" font-family="sans-serif">4</text></g>
 <g class="lamp-wrap" data-lamp="5"><rect class="lamp" data-lamp="5" data-band="orange" data-color="#ff922c" height="20.0" rx="10.0" width="54.0" x="756.3884" y="316.7296" transform="rotate(-67.500000 783.3884 326.7296)" style="--lamp:#ff922c"></rect><rect class="lamp-gloss" height="9.0000" rx="7.0000" width="42.1200" x="762.3284" y="318.3296" transform="rotate(-67.500000 783.3884 326.7296)"></rect></g>
-<g class="lamp-debug" data-lamp-debug="5"><circle cx="783.3884" cy="326.7296" r="3.5" fill="none" stroke="#fff" stroke-width="1.5"/><text x="791.3884" y="318.7296" fill="#fff" font-size="22" font-family="sans-serif">5</text></g>
 <g class="lamp-wrap" data-lamp="6"><rect class="lamp" data-lamp="6" data-band="orange" data-color="#ff922c" height="20.0" rx="10.0" width="54.0" x="795.8073" y="248.4540" transform="rotate(-52.500000 822.8073 258.4540)" style="--lamp:#ff922c"></rect><rect class="lamp-gloss" height="9.0000" rx="7.0000" width="42.1200" x="801.7473" y="250.0540" transform="rotate(-52.500000 822.8073 258.4540)"></rect></g>
-<g class="lamp-debug" data-lamp-debug="6"><circle cx="822.8073" cy="258.4540" r="3.5" fill="none" stroke="#fff" stroke-width="1.5"/><text x="830.8073" y="250.4540" fill="#fff" font-size="22" font-family="sans-serif">6</text></g>
 <g class="lamp-wrap" data-lamp="7"><rect class="lamp" data-lamp="7" data-band="yellow" data-color="#eaff35" height="20.0" rx="10.0" width="54.0" x="851.5540" y="192.7073" transform="rotate(-37.500000 878.5540 202.7073)" style="--lamp:#eaff35"></rect><rect class="lamp-gloss" height="9.0000" rx="7.0000" width="42.1200" x="857.4940" y="194.3073" transform="rotate(-37.500000 878.5540 202.7073)"></rect></g>
-<g class="lamp-debug" data-lamp-debug="7"><circle cx="878.5540" cy="202.7073" r="3.5" fill="none" stroke="#fff" stroke-width="1.5"/><text x="886.5540" y="194.7073" fill="#fff" font-size="22" font-family="sans-serif">7</text></g>
 <g class="lamp-wrap" data-lamp="8"><rect class="lamp" data-lamp="8" data-band="yellow" data-color="#eaff35" height="20.0" rx="10.0" width="54.0" x="919.8296" y="153.2884" transform="rotate(-22.500000 946.8296 163.2884)" style="--lamp:#eaff35"></rect><rect class="lamp-gloss" height="9.0000" rx="7.0000" width="42.1200" x="925.7696" y="154.8884" transform="rotate(-22.500000 946.8296 163.2884)"></rect></g>
-<g class="lamp-debug" data-lamp-debug="8"><circle cx="946.8296" cy="163.2884" r="3.5" fill="none" stroke="#fff" stroke-width="1.5"/><text x="954.8296" y="155.2884" fill="#fff" font-size="22" font-family="sans-serif">8</text></g>
 <g class="lamp-wrap" data-lamp="9"><rect class="lamp" data-lamp="9" data-band="yellow" data-color="#eaff35" height="20.0" rx="10.0" width="54.0" x="995.9811" y="132.8837" transform="rotate(-7.500000 1022.9811 142.8837)" style="--lamp:#eaff35"></rect><rect class="lamp-gloss" height="9.0000" rx="7.0000" width="42.1200" x="1001.9211" y="134.4837" transform="rotate(-7.500000 1022.9811 142.8837)"></rect></g>
-<g class="lamp-debug" data-lamp-debug="9"><circle cx="1022.9811" cy="142.8837" r="3.5" fill="none" stroke="#fff" stroke-width="1.5"/><text x="1030.9811" y="134.8837" fill="#fff" font-size="22" font-family="sans-serif">9</text></g>
 <g class="lamp-wrap" data-lamp="10"><rect class="lamp" data-lamp="10" data-band="green" data-color="#20f77a" height="20.0" rx="10.0" width="54.0" x="1074.8189" y="132.8837" transform="rotate(7.500000 1101.8189 142.8837)" style="--lamp:#20f77a"></rect><rect class="lamp-gloss" height="9.0000" rx="7.0000" width="42.1200" x="1080.7589" y="134.4837" transform="rotate(7.500000 1101.8189 142.8837)"></rect></g>
-<g class="lamp-debug" data-lamp-debug="10"><circle cx="1101.8189" cy="142.8837" r="3.5" fill="none" stroke="#fff" stroke-width="1.5"/><text x="1109.8189" y="134.8837" fill="#fff" font-size="22" font-family="sans-serif">10</text></g>
 <g class="lamp-wrap" data-lamp="11"><rect class="lamp" data-lamp="11" data-band="green" data-color="#20f77a" height="20.0" rx="10.0" width="54.0" x="1150.9704" y="153.2884" transform="rotate(22.500000 1177.9704 163.2884)" style="--lamp:#20f77a"></rect><rect class="lamp-gloss" height="9.0000" rx="7.0000" width="42.1200" x="1156.9104" y="154.8884" transform="rotate(22.500000 1177.9704 163.2884)"></rect></g>
-<g class="lamp-debug" data-lamp-debug="11"><circle cx="1177.9704" cy="163.2884" r="3.5" fill="none" stroke="#fff" stroke-width="1.5"/><text x="1185.9704" y="155.2884" fill="#fff" font-size="22" font-family="sans-serif">11</text></g>
 <g class="lamp-wrap" data-lamp="12"><rect class="lamp" data-lamp="12" data-band="green" data-color="#20f77a" height="20.0" rx="10.0" width="54.0" x="1219.2460" y="192.7073" transform="rotate(37.500000 1246.2460 202.7073)" style="--lamp:#20f77a"></rect><rect class="lamp-gloss" height="9.0000" rx="7.0000" width="42.1200" x="1225.1860" y="194.3073" transform="rotate(37.500000 1246.2460 202.7073)"></rect></g>
-<g class="lamp-debug" data-lamp-debug="12"><circle cx="1246.2460" cy="202.7073" r="3.5" fill="none" stroke="#fff" stroke-width="1.5"/><text x="1254.2460" y="194.7073" fill="#fff" font-size="22" font-family="sans-serif">12</text></g>
 <g class="lamp-wrap" data-lamp="13"><rect class="lamp" data-lamp="13" data-band="blue" data-color="#386dff" height="20.0" rx="10.0" width="54.0" x="1274.9927" y="248.4540" transform="rotate(52.500000 1301.9927 258.4540)" style="--lamp:#386dff"></rect><rect class="lamp-gloss" height="9.0000" rx="7.0000" width="42.1200" x="1280.9327" y="250.0540" transform="rotate(52.500000 1301.9927 258.4540)"></rect></g>
-<g class="lamp-debug" data-lamp-debug="13"><circle cx="1301.9927" cy="258.4540" r="3.5" fill="none" stroke="#fff" stroke-width="1.5"/><text x="1309.9927" y="250.4540" fill="#fff" font-size="22" font-family="sans-serif">13</text></g>
 <g class="lamp-wrap" data-lamp="14"><rect class="lamp" data-lamp="14" data-band="blue" data-color="#386dff" height="20.0" rx="10.0" width="54.0" x="1314.4116" y="316.7296" transform="rotate(67.500000 1341.4116 326.7296)" style="--lamp:#386dff"></rect><rect class="lamp-gloss" height="9.0000" rx="7.0000" width="42.1200" x="1320.3516" y="318.3296" transform="rotate(67.500000 1341.4116 326.7296)"></rect></g>
-<g class="lamp-debug" data-lamp-debug="14"><circle cx="1341.4116" cy="326.7296" r="3.5" fill="none" stroke="#fff" stroke-width="1.5"/><text x="1349.4116" y="318.7296" fill="#fff" font-size="22" font-family="sans-serif">14</text></g>
 <g class="lamp-wrap" data-lamp="15"><rect class="lamp" data-lamp="15" data-band="blue" data-color="#386dff" height="20.0" rx="10.0" width="54.0" x="1334.8163" y="392.8811" transform="rotate(82.500000 1361.8163 402.8811)" style="--lamp:#386dff"></rect><rect class="lamp-gloss" height="9.0000" rx="7.0000" width="42.1200" x="1340.7563" y="394.4811" transform="rotate(82.500000 1361.8163 402.8811)"></rect></g>
-<g class="lamp-debug" data-lamp-debug="15"><circle cx="1361.8163" cy="402.8811" r="3.5" fill="none" stroke="#fff" stroke-width="1.5"/><text x="1369.8163" y="394.8811" fill="#fff" font-size="22" font-family="sans-serif">15</text></g>
 <g class="lamp-wrap" data-lamp="16"><rect class="lamp" data-lamp="16" data-band="purple" data-color="#b34bff" height="20.0" rx="10.0" width="54.0" x="1334.8163" y="471.7189" transform="rotate(97.500000 1361.8163 481.7189)" style="--lamp:#b34bff"></rect><rect class="lamp-gloss" height="9.0000" rx="7.0000" width="42.1200" x="1340.7563" y="473.3189" transform="rotate(97.500000 1361.8163 481.7189)"></rect></g>
-<g class="lamp-debug" data-lamp-debug="16"><circle cx="1361.8163" cy="481.7189" r="3.5" fill="none" stroke="#fff" stroke-width="1.5"/><text x="1369.8163" y="473.7189" fill="#fff" font-size="22" font-family="sans-serif">16</text></g>
 <g class="lamp-wrap" data-lamp="17"><rect class="lamp" data-lamp="17" data-band="purple" data-color="#b34bff" height="20.0" rx="10.0" width="54.0" x="1314.4116" y="547.8704" transform="rotate(112.500000 1341.4116 557.8704)" style="--lamp:#b34bff"></rect><rect class="lamp-gloss" height="9.0000" rx="7.0000" width="42.1200" x="1320.3516" y="549.4704" transform="rotate(112.500000 1341.4116 557.8704)"></rect></g>
-<g class="lamp-debug" data-lamp-debug="17"><circle cx="1341.4116" cy="557.8704" r="3.5" fill="none" stroke="#fff" stroke-width="1.5"/><text x="1349.4116" y="549.8704" fill="#fff" font-size="22" font-family="sans-serif">17</text></g>
 <g class="lamp-wrap" data-lamp="18"><rect class="lamp" data-lamp="18" data-band="purple" data-color="#b34bff" height="20.0" rx="10.0" width="54.0" x="1274.9927" y="616.1460" transform="rotate(127.500000 1301.9927 626.1460)" style="--lamp:#b34bff"></rect><rect class="lamp-gloss" height="9.0000" rx="7.0000" width="42.1200" x="1280.9327" y="617.7460" transform="rotate(127.500000 1301.9927 626.1460)"></rect></g>
-<g class="lamp-debug" data-lamp-debug="18"><circle cx="1301.9927" cy="626.1460" r="3.5" fill="none" stroke="#fff" stroke-width="1.5"/><text x="1309.9927" y="618.1460" fill="#fff" font-size="22" font-family="sans-serif">18</text></g>
 </svg>`;
 
 function fitNameFont(el, raw) {
@@ -438,6 +420,7 @@ export function createAwardsController({ root, getLiveEntries, isSampleLive }) {
   function closeAwards() {
     if (animating) return;
     clearVisuals();
+    setLedDebug(false);
     open = false;
     root.classList.remove('open', 'venue');
     root.setAttribute('aria-hidden', 'true');
@@ -447,8 +430,66 @@ export function createAwardsController({ root, getLiveEntries, isSampleLive }) {
     }
   }
 
+  function removeLedDebugMarks() {
+    stage.querySelectorAll('svg.awards-lamps .lamp-debug').forEach((el) => el.remove());
+  }
+
+  function injectLedDebugMarks() {
+    const svg = stage.querySelector('svg.awards-lamps');
+    if (!svg || svg.querySelector('.lamp-debug')) return;
+    const ns = 'http://www.w3.org/2000/svg';
+    lamps.forEach((lamp) => {
+      const n = lamp.getAttribute('data-lamp') || '';
+      const t = lamp.getAttribute('transform') || '';
+      const m = t.match(/rotate\(([-\d.]+)\s+([-\d.]+)\s+([-\d.]+)\)/);
+      if (!m) return;
+      const cx = Number(m[2]);
+      const cy = Number(m[3]);
+      const g = document.createElementNS(ns, 'g');
+      g.setAttribute('class', 'lamp-debug');
+      g.setAttribute('data-lamp', n);
+      const circle = document.createElementNS(ns, 'circle');
+      circle.setAttribute('cx', String(cx));
+      circle.setAttribute('cy', String(cy));
+      circle.setAttribute('r', '4');
+      circle.setAttribute('fill', 'none');
+      circle.setAttribute('stroke', '#fff');
+      circle.setAttribute('stroke-width', '1.5');
+      const text = document.createElementNS(ns, 'text');
+      text.setAttribute('x', String(cx));
+      text.setAttribute('y', String(cy - 18));
+      text.setAttribute('text-anchor', 'middle');
+      text.setAttribute('fill', '#fff');
+      text.setAttribute('font-size', '16');
+      text.setAttribute('font-family', 'monospace');
+      text.setAttribute('font-weight', '700');
+      text.textContent = n;
+      g.append(circle, text);
+      svg.appendChild(g);
+    });
+  }
+
+  function setLedDebug(enabled) {
+    const ledDebug = q('[data-awards-led-debug]');
+    const ledTools = q('[data-awards-led-debug-tools]');
+    const panel = q('[data-awards-led-debug-panel]');
+    if (ledDebug) ledDebug.checked = !!enabled;
+    root.classList.toggle('led-debug', !!enabled);
+    if (ledTools) ledTools.hidden = !enabled;
+    if (!enabled) {
+      removeLedDebugMarks();
+      root.classList.remove('all-lamps-on', 'all-lamps-off');
+      if (panel) panel.open = false;
+    } else {
+      injectLedDebugMarks();
+    }
+  }
+
   function toggleVenueChrome() {
+    const enteringVenue = !root.classList.contains('venue');
     root.classList.toggle('venue');
+    // Venue view must never show LED debug marks or the opt-in toggle chrome.
+    if (enteringVenue) setLedDebug(false);
   }
 
   function requestFullscreen() {
@@ -524,12 +565,15 @@ export function createAwardsController({ root, getLiveEntries, isSampleLive }) {
     const lampsOff = q('[data-awards-lamps-off]');
     const lampsScore = q('[data-awards-lamps-score]');
 
+    // Debug overlays are opt-in only; default off and absent from SVG.
+    setLedDebug(false);
     ledDebug?.addEventListener('change', () => {
-      root.classList.toggle('led-debug', ledDebug.checked);
-      if (ledTools) ledTools.hidden = !ledDebug.checked;
-      if (!ledDebug.checked) {
-        root.classList.remove('all-lamps-on', 'all-lamps-off');
+      // Ignore opt-in while venue chrome is hidden.
+      if (root.classList.contains('venue')) {
+        setLedDebug(false);
+        return;
       }
+      setLedDebug(!!ledDebug.checked);
     });
     lampsAll?.addEventListener('click', (e) => {
       e.stopPropagation();

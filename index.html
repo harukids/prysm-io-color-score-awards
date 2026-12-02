@@ -163,12 +163,15 @@
         <button type="button" data-awards-close>閉じる</button>
       </div>
       <label class="check"><input type="checkbox" data-awards-include-low> 開始時に下位3を先に発表（TOP5とは独立調整）</label>
-      <label class="check"><input type="checkbox" data-awards-led-debug> LEDデバッグ（番号・枠・中心）</label>
-      <div class="btn-row" data-awards-led-debug-tools hidden>
-        <button type="button" data-awards-lamps-all>全点灯</button>
-        <button type="button" data-awards-lamps-off>全消灯</button>
-        <button type="button" data-awards-lamps-score>スコア通り</button>
-      </div>
+      <details class="awards-led-debug-panel" data-awards-led-debug-panel>
+        <summary>LEDデバッグ（通常はオフ・会場非表示）</summary>
+        <label class="check"><input type="checkbox" data-awards-led-debug> 番号・中心マークを表示</label>
+        <div class="btn-row" data-awards-led-debug-tools hidden>
+          <button type="button" data-awards-lamps-all>全点灯</button>
+          <button type="button" data-awards-lamps-off>全消灯</button>
+          <button type="button" data-awards-lamps-score>スコア通り</button>
+        </div>
+      </details>
       <div class="awards-status" data-awards-status aria-live="polite"></div>
     </div>
     <div class="awards-stage-wrap">

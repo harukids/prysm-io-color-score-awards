@@ -19,6 +19,29 @@
   display: none;
 }
 
+/* Venue / normal show: never show LED index marks */
+.awards-root.venue .lamp-debug,
+.awards-root:not(.led-debug) .lamp-debug {
+  display: none !important;
+}
+
+.awards-led-debug-panel {
+  width: 100%;
+  color: #9aa8bc;
+  font-size: 0.88rem;
+}
+
+.awards-led-debug-panel > summary {
+  cursor: pointer;
+  color: #91a3b8;
+}
+
+.awards-led-debug-panel[open] {
+  display: grid;
+  gap: 8px;
+  padding: 8px 0 0;
+}
+
 .awards-chrome {
   flex: 0 0 auto;
   display: flex;
@@ -190,13 +213,13 @@
   opacity: 0.7;
 }
 
-/* Temporary LED debug — numbers + centers */
+/* Opt-in LED debug marks (injected only when enabled) */
 .awards-stage .lamp-debug {
   display: none;
   pointer-events: none;
 }
 
-.awards-root.led-debug .awards-stage .lamp-debug {
+.awards-root.led-debug:not(.venue) .awards-stage .lamp-debug {
   display: block;
 }
 
