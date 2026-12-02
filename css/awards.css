@@ -139,13 +139,32 @@
 
 .awards-stage:fullscreen,
 .awards-stage:-webkit-full-screen {
-  width: 100vw;
-  max-width: none;
-  height: 100vh;
-  max-height: none;
+  width: 100% !important;
+  max-width: none !important;
+  height: 100% !important;
+  max-height: none !important;
   aspect-ratio: auto;
   display: block;
   background: #000;
+  margin: 0;
+  border-radius: 0;
+}
+
+/* Fallback when the whole awards root is the fullscreen element */
+.awards-root:fullscreen,
+.awards-root:-webkit-full-screen {
+  display: flex !important;
+  flex-direction: column;
+  width: 100%;
+  height: 100%;
+  inset: 0;
+  background: #05070f;
+}
+
+.awards-root:fullscreen .awards-stage-wrap,
+.awards-root:-webkit-full-screen .awards-stage-wrap {
+  flex: 1 1 auto;
+  min-height: 0;
 }
 
 /* Background + LED overlay share one absolute fill box (resize/fullscreen locked). */

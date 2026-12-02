@@ -425,9 +425,7 @@ export function createAwardsController({ root, getLiveEntries, isSampleLive }) {
     root.classList.remove('open', 'venue');
     root.setAttribute('aria-hidden', 'true');
     document.body.style.overflow = '';
-    if (document.fullscreenElement) {
-      document.exitFullscreen?.().catch(() => {});
-    }
+    exitElementFullscreen().catch(() => {});
   }
 
   function removeLedDebugMarks() {
@@ -492,14 +490,109 @@ export function createAwardsController({ root, getLiveEntries, isSampleLive }) {
     if (enteringVenue) setLedDebug(false);
   }
 
-  function requestFullscreen() {
-    const el = stage;
-    const req = el.requestFullscreen || el.webkitRequestFullscreen;
-    if (!req) {
-      setStatus('この環境では全画面非対応です');
+  function isIosLike() {
+    const ua = navigator.userAgent || '';
+    if (/iPhone|iPod/i.test(ua)) return true;
+    // iPadOS 13+ may report as MacIntel with touch
+    if (/iPad/i.test(ua)) return true;
+    if (navigator.platform === 'MacIntel' && (navigator.maxTouchPoints || 0) > 1) return true;
+    return false;
+  }
+
+  function getFullscreenElement() {
+    return (
+      document.fullscreenElement ||
+      document.webkitFullscreenElement ||
+      document.msFullscreenElement ||
+      null
+    );
+  }
+
+  function supportsElementFullscreen() {
+    // iPhone/iPad Safari: Element.requestFullscreen is missing or unreliable (video-oriented).
+    if (isIosLike()) return false;
+    if (document.fullscreenEnabled === false && document.webkitFullscreenEnabled === false) {
+      return false;
+    }
+    return !!(
+      document.fullscreenEnabled ||
+      document.webkitFullscreenEnabled ||
+      Element.prototype.requestFullscreen ||
+      Element.prototype.webkitRequestFullscreen ||
+      Element.prototype.webkitRequestFullScreen
+    );
+  }
+
+  function fullscreenRequestFn(el) {
+    return (
+      el.requestFullscreen ||
+      el.webkitRequestFullscreen ||
+      el.webkitRequestFullScreen ||
+      null
+    );
+  }
+
+  function exitElementFullscreen() {
+    const exit =
+      document.exitFullscreen ||
+      document.webkitExitFullscreen ||
+      document.webkitCancelFullScreen ||
+      null;
+    if (!exit || !getFullscreenElement()) return Promise.resolve();
+    return Promise.resolve(exit.call(document));
+  }
+
+  function enterFullscreenFallback(reason) {
+    if (!root.classList.contains('venue')) {
+      root.classList.add('venue');
+      setLedDebug(false);
+    }
+    const tip = isIosLike()
+      ? 'iPhone/iPadのSafariはブラウザ全画面に制限があります。「会場ビュー」で操作UIを隠しました。横向き表示を推奨します。'
+      : 'この環境ではブラウザ全画面を開始できません。「会場ビュー」で操作UIを隠しました。MacのChrome/Safariでは再試行するか、ブラウザ自体の全画面も併用してください。';
+    setStatus(reason ? `${tip}（${reason}）` : tip);
+  }
+
+  async function requestFullscreen() {
+    // Toggle off if already fullscreen
+    if (getFullscreenElement()) {
+      try {
+        await exitElementFullscreen();
+        setStatus('全画面を終了しました');
+      } catch {
+        setStatus('全画面を終了できませんでした');
+      }
       return;
     }
-    Promise.resolve(req.call(el)).catch(() => setStatus('全画面を開始できませんでした'));
+
+    if (!supportsElementFullscreen()) {
+      enterFullscreenFallback();
+      return;
+    }
+
+    // Prefer the stage (projection framing). Fall back to the whole awards root.
+    const targets = [stage, root].filter(Boolean);
+    let lastMsg = '';
+    for (const el of targets) {
+      const req = fullscreenRequestFn(el);
+      if (!req) continue;
+      try {
+        const ret = req.call(el);
+        if (ret && typeof ret.then === 'function') await ret;
+        // Some webkit paths resolve before fullscreenElement is set
+        if (!getFullscreenElement()) {
+          await new Promise((r) => setTimeout(r, 50));
+        }
+        if (getFullscreenElement()) {
+          setStatus('全画面表示中（Esc またはもう一度「全画面」で終了）');
+          return;
+        }
+        lastMsg = 'fullscreenElement未設定';
+      } catch (err) {
+        lastMsg = (err && err.message) || 'requestFullscreen rejected';
+      }
+    }
+    enterFullscreenFallback(lastMsg ? 'ブラウザが全画面を拒否しました' : '');
   }
 
   function showLowestOnly() {
@@ -617,6 +710,7 @@ export function createAwardsController({ root, getLiveEntries, isSampleLive }) {
     });
     fullBtn.addEventListener('click', (e) => {
       e.stopPropagation();
+      // Keep the call on the click stack for user-gesture / transient activation.
       requestFullscreen();
     });
     venueBtn.addEventListener('click', (e) => {
@@ -631,6 +725,14 @@ export function createAwardsController({ root, getLiveEntries, isSampleLive }) {
       if (!nextBtn.disabled) advance();
     });
     document.addEventListener('keydown', onKey);
+    const onFsChange = () => {
+      if (!open) return;
+      if (getFullscreenElement()) {
+        setStatus('全画面表示中（Esc またはもう一度「全画面」で終了）');
+      }
+    };
+    document.addEventListener('fullscreenchange', onFsChange);
+    document.addEventListener('webkitfullscreenchange', onFsChange);
   }
 
   initDom();
