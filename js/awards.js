@@ -90,15 +90,39 @@ export function buildAwardsSequence(snapshot, { includeLowestFirst = false } = {
 }
 
 /**
- * Staged lowest-3 (reference scores) reveal.
- * step 0=pre, 1=title, 2=3rd-lowest, 3=+2nd-lowest, 4=all three.
- * @param {number} step
+ * Editable WORST (lowest-3) ceremony steps — change here to retune pacing later.
+ * Manual clicks only; never auto-advance.
+ *
+ * 0 PRE     background only
+ * 1 SOLO_1  WORST 1 alone (lowest score) — large red
+ * 2 SOLO_2  WORST 2 alone
+ * 3 SOLO_3  WORST 3 alone
+ * 4 LINEUP  all three listed
+ * (next click leaves module → TOP5)
  */
+export const WORST_STEP = {
+  PRE: 0,
+  SOLO_1: 1,
+  SOLO_2: 2,
+  SOLO_3: 3,
+  LINEUP: 4
+};
+
+/** Snapshot lowest3Scores are [3rd-lowest, 2nd-lowest, lowest]. Map to WORST 1..3. */
+export function worstRanksFromLowest3(lowest3Scores) {
+  const s = Array.isArray(lowest3Scores) ? lowest3Scores.slice() : [];
+  return {
+    1: s.length ? s[s.length - 1] : undefined, // lowest = WORST 1
+    2: s.length >= 2 ? s[s.length - 2] : undefined,
+    3: s.length >= 3 ? s[0] : undefined // 3rd-lowest among lows
+  };
+}
+
+/** @deprecated use WORST_STEP; kept for older tests naming */
 export function anonVisibleScoreCount(step) {
-  if (step <= 1) return 0;
-  if (step === 2) return 1;
-  if (step === 3) return 2;
-  return 3;
+  if (step <= 0) return 0;
+  if (step >= 4) return 3;
+  return 1; // solo steps show one at a time
 }
 
 export function createAwardsController({ root, getLiveEntries, isSampleLive }) {
@@ -123,10 +147,16 @@ export function createAwardsController({ root, getLiveEntries, isSampleLive }) {
   const nameEl = q('#awardsName');
   const platinumEl = q('#awardsPlatinum');
   const anonEl = q('#awardsAnon');
-  const anonTitle = q('#awardsAnonTitle');
-  const anonKicker = q('#awardsAnonKicker');
+  const worstSolo = q('#awardsWorstSolo');
+  const worstLineup = q('#awardsWorstLineup');
+  const worstLabel = q('#awardsWorstLabel');
+  const worstScoreEl = q('#awardsWorstScore');
+  const worstNums = {
+    1: q('[data-worst-num="1"]'),
+    2: q('[data-worst-num="2"]'),
+    3: q('[data-worst-num="3"]')
+  };
   const anonNote = q('#awardsAnonNote');
-  const anonSlots = [...root.querySelectorAll('[data-anon-slot]')];
   const fx = q('#awardsFx');
 
   let lamps = [];
@@ -162,15 +192,16 @@ export function createAwardsController({ root, getLiveEntries, isSampleLive }) {
     valueEl.textContent = '';
     nameEl.textContent = '';
     nameEl.style.fontSize = '';
-    anonSlots.forEach((el) => {
-      el.textContent = '';
-      el.classList.remove('on');
+    if (worstSolo) worstSolo.hidden = true;
+    if (worstLineup) worstLineup.hidden = true;
+    if (worstLabel) worstLabel.textContent = 'WORST 1';
+    if (worstScoreEl) worstScoreEl.textContent = '';
+    Object.values(worstNums).forEach((el) => {
+      if (el) el.textContent = '';
     });
-    anonTitle?.classList.remove('on');
-    anonKicker?.classList.remove('on');
     anonNote?.classList.remove('on');
     // Ensure anonymous panel never carries names
-    anonEl.setAttribute('aria-label', '本日のカラースコア（氏名非公開）');
+    anonEl.setAttribute('aria-label', 'WORST scores (anonymous, no names)');
   }
 
   function currentItem() {
@@ -200,29 +231,29 @@ export function createAwardsController({ root, getLiveEntries, isSampleLive }) {
     backBtn.disabled = animating || (soloAnon ? anonStep === 0 : atStart);
 
     if (soloAnon || (d && d.kind === 'anon')) {
-      if (anonStep === 0) {
-        nextBtn.textContent = '参考スコアタイトル ▶';
-        setStatus('参考スコア発表前（氏名は出しません）');
-      } else if (anonStep === 1) {
-        nextBtn.textContent = 'スコア①を表示 ▶';
-        setStatus('タイトル表示中');
-      } else if (anonStep === 2) {
-        nextBtn.textContent = 'スコア②を追加 ▶';
-        setStatus('参考スコア 1/3');
-      } else if (anonStep === 3) {
-        nextBtn.textContent = 'スコア③を追加 ▶';
-        setStatus('参考スコア 2/3');
-      } else if (anonStep === 4) {
+      if (anonStep === WORST_STEP.PRE) {
+        nextBtn.textContent = 'WORST 1 を発表 ▶';
+        setStatus('WORST発表前（氏名は出しません）');
+      } else if (anonStep === WORST_STEP.SOLO_1) {
+        nextBtn.textContent = 'WORST 2 を発表 ▶';
+        setStatus('WORST 1 表示中');
+      } else if (anonStep === WORST_STEP.SOLO_2) {
+        nextBtn.textContent = 'WORST 3 を発表 ▶';
+        setStatus('WORST 2 表示中');
+      } else if (anonStep === WORST_STEP.SOLO_3) {
+        nextBtn.textContent = 'WORST一覧 ▶';
+        setStatus('WORST 3 表示中');
+      } else if (anonStep === WORST_STEP.LINEUP) {
         if (soloAnon) {
-          nextBtn.textContent = '参考スコアを閉じる ▶';
-          setStatus('参考スコア 3/3（氏名なし）');
+          nextBtn.textContent = 'WORSTを閉じる ▶';
+          setStatus('WORST一覧（氏名なし）');
         } else if (index < sequence.length - 1) {
           nextBtn.textContent = 'TOP5表彰へ ▶';
-          setStatus('参考スコア 3/3 → 次はTOP5');
+          setStatus('WORST一覧 → 次はTOP5');
         } else {
           nextBtn.textContent = '発表完了';
           nextBtn.disabled = true;
-          setStatus('参考スコア表示中（氏名なし）');
+          setStatus('WORST一覧表示中（氏名なし）');
           return;
         }
       }
@@ -259,12 +290,12 @@ export function createAwardsController({ root, getLiveEntries, isSampleLive }) {
   }
 
   /**
-   * Soft staged reveal for reference scores (never names / emblems).
-   * @param {number} targetStep
-   * @param {number[]} scores ordered [3rd-lowest, 2nd-lowest, lowest]
+   * WORST staged reveal (never names / emblems).
+   * @param {number} targetStep WORST_STEP.*
+   * @param {number[]} scores snapshot order [3rd-lowest, 2nd-lowest, lowest]
    */
   function showAnonAtStep(targetStep, scores) {
-    const list = Array.isArray(scores) ? scores : [];
+    const ranks = worstRanksFromLowest3(scores);
     // Never write names into this panel
     nameEl.textContent = '';
     nameEl.classList.remove('on');
@@ -275,30 +306,37 @@ export function createAwardsController({ root, getLiveEntries, isSampleLive }) {
     platinumEl.classList.remove('on');
     valueEl.textContent = '';
 
-    anonSlots.forEach((el) => {
-      el.textContent = '';
-      el.classList.remove('on');
+    if (worstSolo) worstSolo.hidden = true;
+    if (worstLineup) worstLineup.hidden = true;
+    if (worstScoreEl) worstScoreEl.textContent = '';
+    Object.values(worstNums).forEach((el) => {
+      if (el) el.textContent = '';
     });
-    anonTitle?.classList.remove('on');
-    anonKicker?.classList.remove('on');
-    anonNote?.classList.remove('on');
 
-    if (targetStep <= 0) {
+    if (targetStep <= WORST_STEP.PRE) {
       anonEl.classList.remove('on');
+      anonNote?.classList.remove('on');
       return;
     }
 
     anonEl.classList.add('on');
-    anonKicker?.classList.add('on');
-    anonTitle?.classList.add('on');
     anonNote?.classList.add('on');
 
-    const n = anonVisibleScoreCount(targetStep);
-    for (let i = 0; i < n && i < anonSlots.length; i += 1) {
-      const v = list[i];
-      if (v == null) continue;
-      anonSlots[i].textContent = Number(v).toLocaleString('ja-JP');
-      anonSlots[i].classList.add('on');
+    const fmt = (v) => (v == null ? '' : Number(v).toLocaleString('ja-JP'));
+
+    if (targetStep === WORST_STEP.SOLO_1 || targetStep === WORST_STEP.SOLO_2 || targetStep === WORST_STEP.SOLO_3) {
+      const n = targetStep; // 1..3
+      if (worstSolo) worstSolo.hidden = false;
+      if (worstLabel) worstLabel.textContent = `WORST ${n}`;
+      if (worstScoreEl) worstScoreEl.textContent = fmt(ranks[n]);
+      return;
+    }
+
+    if (targetStep === WORST_STEP.LINEUP) {
+      if (worstLineup) worstLineup.hidden = false;
+      if (worstNums[1]) worstNums[1].textContent = fmt(ranks[1]);
+      if (worstNums[2]) worstNums[2].textContent = fmt(ranks[2]);
+      if (worstNums[3]) worstNums[3].textContent = fmt(ranks[3]);
     }
   }
 

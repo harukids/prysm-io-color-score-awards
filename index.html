@@ -161,15 +161,20 @@
         <div class="name reveal" id="awardsName"></div>
         <div class="platinum reveal" id="awardsPlatinum">✧ PLATINUM ✧</div>
         <div id="awardsFx"><div class="sweep"></div></div>
-        <div class="reveal anonymous" id="awardsAnon" aria-label="本日のカラースコア（氏名非公開）">
-          <p class="anon-kicker reveal" id="awardsAnonKicker">COLOR SCORE</p>
-          <h2 class="anon-title reveal" id="awardsAnonTitle">本日のカラースコア</h2>
-          <ul class="anon-score-list" id="awardsAnonScores" aria-live="polite">
-            <li class="anon-score reveal" data-anon-slot="0"></li>
-            <li class="anon-score reveal" data-anon-slot="1"></li>
-            <li class="anon-score reveal" data-anon-slot="2"></li>
-          </ul>
-          <p class="anon-note reveal" id="awardsAnonNote">氏名は発表しません</p>
+        <div class="reveal anonymous" id="awardsAnon" aria-label="WORST scores (anonymous, no names)">
+          <div class="worst-solo" id="awardsWorstSolo" hidden>
+            <p class="worst-label" id="awardsWorstLabel">WORST 1</p>
+            <p class="worst-score" id="awardsWorstScore" aria-live="polite"></p>
+          </div>
+          <div class="worst-lineup" id="awardsWorstLineup" hidden>
+            <p class="worst-lineup-kicker">COLOR SCORE</p>
+            <ul class="worst-lineup-list" aria-live="polite">
+              <li data-worst-row="1"><span class="worst-tag">WORST 1</span><span class="worst-num" data-worst-num="1"></span></li>
+              <li data-worst-row="2"><span class="worst-tag">WORST 2</span><span class="worst-num" data-worst-num="2"></span></li>
+              <li data-worst-row="3"><span class="worst-tag">WORST 3</span><span class="worst-num" data-worst-num="3"></span></li>
+            </ul>
+          </div>
+          <p class="anon-note" id="awardsAnonNote">氏名は発表しません</p>
         </div>
       </main>
 
@@ -185,10 +190,10 @@
         </div>
         <div class="btn-row">
           <button type="button" data-awards-reset>最初から</button>
-          <button type="button" data-awards-anon>参考スコアのみ</button>
+          <button type="button" data-awards-anon>WORSTのみ</button>
           <button type="button" data-awards-venue>操作を隠す</button>
         </div>
-        <label class="check"><input type="checkbox" data-awards-include-low checked> 開始時に参考スコア（下位3）を先に発表</label>
+        <label class="check"><input type="checkbox" data-awards-include-low checked> 開始時に WORST（下位3・氏名なし）を先に発表</label>
         <details class="awards-led-debug-panel" data-awards-led-debug-panel>
           <summary>LEDデバッグ（通常はオフ）</summary>
           <label class="check"><input type="checkbox" data-awards-led-debug> 番号・中心マークを表示</label>

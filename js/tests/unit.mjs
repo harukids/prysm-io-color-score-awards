@@ -12,7 +12,7 @@ import {
   lampCountForScore,
   buildSampleEntries
 } from '../ranking.js';
-import { buildAwardsSequence, anonVisibleScoreCount } from '../awards.js';
+import { buildAwardsSequence, anonVisibleScoreCount, worstRanksFromLowest3, WORST_STEP } from '../awards.js';
 
 let failed = 0;
 function assert(cond, msg) {
@@ -78,16 +78,17 @@ assert(seq[0].kind === 'anon' && !('name' in seq[0]), 'anon module has no name')
 assert(seq[1].rank === 5 && seq[5].rank === 1, 'sequence 5→1 after anon');
 assert(
   anonVisibleScoreCount(0) === 0 &&
-    anonVisibleScoreCount(1) === 0 &&
-    anonVisibleScoreCount(2) === 1 &&
-    anonVisibleScoreCount(3) === 2 &&
+    anonVisibleScoreCount(1) === 1 &&
     anonVisibleScoreCount(4) === 3,
-  'anon staged score counts'
+  'worst step visibility helpers'
 );
 assert(
   snap.lowest3Scores[0] >= snap.lowest3Scores[1] && snap.lowest3Scores[1] >= snap.lowest3Scores[2],
   'lowest3Scores ordered 3rd-lowest → lowest'
 );
+const wr = worstRanksFromLowest3([95, 70, 42]);
+assert(wr[1] === 42 && wr[2] === 70 && wr[3] === 95, 'WORST 1 = lowest score');
+assert(WORST_STEP.SOLO_1 === 1 && WORST_STEP.LINEUP === 4, 'WORST_STEP editable constants');
 
 const pfEmpty = preflightAwards([]);
 assert(!pfEmpty.ok && pfEmpty.blockers.length, 'preflight empty');

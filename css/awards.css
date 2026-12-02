@@ -365,7 +365,7 @@
   text-shadow: 0 0 12px white;
 }
 
-/* Soft prism veil for reference scores — not a harsh dump overlay */
+/* WORST module — urgency in red, still prism-luxury (no names / no emblems) */
 .awards-stage .anonymous {
   position: absolute;
   inset: 0;
@@ -374,65 +374,108 @@
   flex-direction: column;
   align-items: center;
   justify-content: center;
-  gap: 2.2cqw;
-  padding: 6cqw 8cqw;
+  gap: 2cqw;
+  padding: 5cqw 7cqw;
   pointer-events: none;
   background:
-    radial-gradient(ellipse at 50% 35%, rgba(120, 170, 255, 0.14), transparent 55%),
-    linear-gradient(180deg, rgba(5, 9, 20, 0.42), rgba(6, 10, 22, 0.72));
+    radial-gradient(ellipse at 50% 40%, rgba(255, 60, 80, 0.12), transparent 52%),
+    linear-gradient(180deg, rgba(5, 9, 20, 0.48), rgba(8, 10, 20, 0.78));
   opacity: 0;
-  transition: opacity 0.7s ease;
+  transition: opacity 0.65s ease;
 }
 
 .awards-stage .anonymous.on {
   opacity: 1;
 }
 
-.awards-stage .anon-kicker {
-  margin: 0;
-  font-size: 1.5cqw;
-  letter-spacing: 0.42em;
-  color: #c9d8ef;
-  text-shadow: 0 0 18px rgba(170, 210, 255, 0.35);
-}
-
-.awards-stage .anon-title {
-  margin: 0;
-  font-size: 4.2cqw;
-  font-weight: 600;
-  letter-spacing: 0.08em;
-  color: #f4f7fc;
-  text-shadow: 0 0 24px rgba(180, 210, 255, 0.35);
-}
-
-.awards-stage .anon-score-list {
-  list-style: none;
-  margin: 1.5cqw 0 0;
-  padding: 0;
-  display: grid;
-  gap: 1.4cqw;
-  min-width: min(46cqw, 70%);
+.awards-stage .worst-solo {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 1.2cqw;
   text-align: center;
 }
 
-.awards-stage .anon-score {
-  margin: 0;
-  font: 6.2cqw Georgia, "Times New Roman", serif;
-  letter-spacing: 0.04em;
-  color: #eef4ff;
-  text-shadow: 0 0 18px rgba(198, 217, 255, 0.45);
-  transform: translateY(0.6cqw);
+.awards-stage .worst-solo[hidden],
+.awards-stage .worst-lineup[hidden] {
+  display: none !important;
 }
 
-.awards-stage .anon-score.on {
-  transform: none;
+.awards-stage .worst-label {
+  margin: 0;
+  font-size: 3.6cqw;
+  font-weight: 700;
+  letter-spacing: 0.28em;
+  color: #ff4d5e;
+  text-shadow: 0 0 22px rgba(255, 70, 90, 0.45);
+}
+
+.awards-stage .worst-score {
+  margin: 0;
+  font: 14cqw Georgia, "Times New Roman", serif;
+  font-weight: 700;
+  letter-spacing: 0.02em;
+  line-height: 0.95;
+  color: #ff3a4c;
+  text-shadow:
+    0 0 28px rgba(255, 50, 70, 0.55),
+    0 2px 18px rgba(0, 0, 0, 0.65);
+}
+
+.awards-stage .worst-lineup {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2cqw;
+  width: min(56cqw, 78%);
+}
+
+.awards-stage .worst-lineup-kicker {
+  margin: 0;
+  font-size: 1.4cqw;
+  letter-spacing: 0.4em;
+  color: #d0d8e8;
+}
+
+.awards-stage .worst-lineup-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  width: 100%;
+  display: grid;
+  gap: 1.6cqw;
+}
+
+.awards-stage .worst-lineup-list li {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 2cqw;
+  padding: 0.6cqw 0;
+  border-bottom: 1px solid rgba(255, 90, 110, 0.22);
+}
+
+.awards-stage .worst-tag {
+  font-size: 2.4cqw;
+  font-weight: 700;
+  letter-spacing: 0.18em;
+  color: #ff5a6a;
+  text-shadow: 0 0 14px rgba(255, 70, 90, 0.35);
+}
+
+.awards-stage .worst-num {
+  font: 5.2cqw Georgia, "Times New Roman", serif;
+  font-weight: 700;
+  color: #ff3a4c;
+  text-shadow: 0 0 18px rgba(255, 50, 70, 0.4);
 }
 
 .awards-stage .anon-note {
-  margin: 1cqw 0 0;
-  font-size: 1.6cqw;
+  margin: 1.4cqw 0 0;
+  font-size: 1.5cqw;
   letter-spacing: 0.18em;
   color: #aeb9cb;
+  opacity: 0.9;
 }
 
 .awards-stage #awardsFx {
