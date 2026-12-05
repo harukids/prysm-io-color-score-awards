@@ -70,16 +70,52 @@ export function lampCountForScore(score) {
 }
 
 /**
- * Freeze TOP5 + lowest3 for awards. Does not mutate live entries.
- * top5 is ordered for ceremony: 5th → 4th → 3rd → 2nd → 1st.
+ * True when best boundary has a tie (Nth and N+1th share score).
+ * For topCount=5 this equals fifthBoundaryTie.
+ */
+export function bestBoundaryTie(ranked, topCount = 5) {
+  if (ranked.length <= topCount) return false;
+  const boundaryScore = ranked[topCount - 1]?.score;
+  const nextScore = ranked[topCount]?.score;
+  return boundaryScore === nextScore;
+}
+
+/**
+ * Ids that appear in both BEST topN and WORST lowestN (overlap).
+ * Uses ids when present; falls back to score+name.
+ */
+export function bestWorstOverlap(ranked, { topCount = 5, lowCount = 3 } = {}) {
+  if (!ranked.length) return [];
+  const top = topN(ranked, topCount);
+  const low = lowestN(ranked, lowCount);
+  const topKeys = new Set(top.map((x) => x.id || `${x.name}|${x.score}`));
+  return low.filter((x) => topKeys.has(x.id || `${x.name}|${x.score}`));
+}
+
+/**
+ * Freeze TOP + lowest for awards. Does not mutate live entries.
+ * topCeremony default order: nth → … → 1st (countdown). Caller may re-order.
+ * lowestNScores: [Nth-lowest … lowest] (highest-among-lows first).
+ * worstByLabel: { 1: lowest score, 2: next, … } — WORST 1 = lowest score.
  */
 export function freezeAwardsSnapshot(entries, { topCount = 5, lowCount = 3 } = {}) {
   const ranked = withRanks(entries);
   const top = topN(ranked, topCount);
   const low = lowestN(ranked, lowCount);
   const topCeremony = [...top].sort((a, b) => b.rank - a.rank || a.score - b.score);
+  const lowestNScores = low.map((x) => x.score);
+  /** @type {Record<number, number>} */
+  const worstByLabel = {};
+  // ranked is high→low, so lowestN = slice(-n) is [Nth-lowest, …, lowest].
+  // WORST 1 = absolute lowest = low[last]; WORST k = low[length-k].
+  for (let label = 1; label <= lowCount; label += 1) {
+    const idx = low.length - label;
+    if (idx >= 0 && low[idx]) worstByLabel[label] = low[idx].score;
+  }
   return {
     frozenAt: Date.now(),
+    topCount,
+    lowCount,
     ranked,
     top5: top.map((x) => ({ id: x.id, name: x.name, score: x.score, rank: x.rank, platinum: x.platinum })),
     topCeremony: topCeremony.map((x) => ({
@@ -90,15 +126,33 @@ export function freezeAwardsSnapshot(entries, { topCount = 5, lowCount = 3 } = {
       platinum: x.platinum
     })),
     lowest3: low.map((x) => ({ id: x.id, score: x.score, rank: x.rank })),
-    lowest3Scores: low.map((x) => x.score)
+    lowest3Scores: lowestNScores,
+    worstByLabel
   };
 }
 
 /**
  * Preflight before awards start. Blockers need operator action; warnings need confirm.
  * Does not auto-break ties.
+ * @param {object} [opts]
+ * @param {number} [opts.minForTop]
+ * @param {number} [opts.minForLow]
+ * @param {boolean} [opts.requireBest]
+ * @param {boolean} [opts.requireWorst]
+ * @param {boolean} [opts.strictTies] when true, boundary ties are blockers (LIVE)
+ * @param {boolean} [opts.blockOverlap] when true, BEST/WORST person overlap is a blocker
  */
-export function preflightAwards(entries, { minForTop = 5, minForLow = 3 } = {}) {
+export function preflightAwards(
+  entries,
+  {
+    minForTop = 5,
+    minForLow = 3,
+    requireBest = true,
+    requireWorst = false,
+    strictTies = false,
+    blockOverlap = false
+  } = {}
+) {
   const blockers = [];
   const warnings = [];
 
@@ -126,27 +180,44 @@ export function preflightAwards(entries, { minForTop = 5, minForLow = 3 } = {}) 
     warnings.push(`同姓同名の可能性があります: ${dups.slice(0, 5).join('、')}${dups.length > 5 ? ' ほか' : ''}`);
   }
 
-  if (entries.length < minForTop) {
-    blockers.push(`TOP${minForTop}発表には少なくとも ${minForTop} 人必要です（現在 ${entries.length} 人）。`);
-  } else if (entries.length < minForTop + minForLow) {
-    warnings.push(
-      `人数が少なめです（${entries.length} 人）。下位${minForLow}とTOP${minForTop}が重なる可能性があります。`
-    );
+  if (requireBest && entries.length < minForTop) {
+    blockers.push(`BEST ${minForTop} 発表には少なくとも ${minForTop} 人必要です（現在 ${entries.length} 人）。`);
+  }
+  if (requireWorst && entries.length < minForLow) {
+    blockers.push(`WORST ${minForLow} 発表には少なくとも ${minForLow} 人必要です（現在 ${entries.length} 人）。`);
+  }
+  if (requireBest && requireWorst && entries.length < minForTop + minForLow) {
+    const msg = `人数が少なめです（${entries.length} 人）。WORST ${minForLow} と BEST ${minForTop} が重なる可能性があります。`;
+    if (blockOverlap) blockers.push(msg);
+    else warnings.push(msg);
   }
 
   const ranked = withRanks(entries);
-  if (fifthBoundaryTie(ranked)) {
-    warnings.push('5位と6位が同点です。表彰対象を運営で決めてから開始してください（自動では決めません）。');
+  if (requireBest && bestBoundaryTie(ranked, minForTop)) {
+    const msg = `BEST ${minForTop} 位の境界が同点です。表彰対象を運営で決めてから開始してください（自動では決めません）。`;
+    if (strictTies) blockers.push(msg);
+    else warnings.push(msg);
   }
-  if (lowestBoundaryTie(ranked, minForLow)) {
-    warnings.push(
-      `下位${minForLow}の境界が同点です。匿名発表の対象スコアを運営で確認してください（自動では決めません）。`
-    );
+  if (requireWorst && lowestBoundaryTie(ranked, minForLow)) {
+    const msg = `WORST ${minForLow} の境界が同点です。匿名発表の対象スコアを運営で確認してください（自動では決めません）。`;
+    if (strictTies) blockers.push(msg);
+    else warnings.push(msg);
   }
 
-  const top = topN(ranked, minForTop);
-  if (top.some((x) => !String(x.name || '').trim())) {
-    blockers.push('TOP表彰対象に氏名のない人が含まれています。');
+  if (requireBest && requireWorst) {
+    const overlap = bestWorstOverlap(ranked, { topCount: minForTop, lowCount: minForLow });
+    if (overlap.length) {
+      const msg = `BEST と WORST に同じ人が含まれます（${overlap.length} 人）。人数または対象を調整してください。`;
+      if (blockOverlap) blockers.push(msg);
+      else warnings.push(msg);
+    }
+  }
+
+  if (requireBest) {
+    const top = topN(ranked, minForTop);
+    if (top.some((x) => !String(x.name || '').trim())) {
+      blockers.push('BEST表彰対象に氏名のない人が含まれています。');
+    }
   }
 
   return { ok: blockers.length === 0, blockers, warnings, ranked };

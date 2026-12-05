@@ -19,13 +19,27 @@ import {
 import { renderCompareChart, renderDistributionCards, renderGauge } from './charts.js';
 import { exportPresentation } from './pptx-export.js';
 import { createAwardsController } from './awards.js';
+import { createPresentationBuilder } from './presentation-builder.js';
+import { loadPresentationConfig } from './presentation-config.js';
 
 const $ = (id) => document.getElementById(id);
 
 let entries = loadEntries();
 let meta = loadMeta();
 let editingId = null;
+let liveLocked = false;
+let presentationConfig = loadPresentationConfig();
 const undoStack = [];
+
+function setLiveUiLock(on) {
+  liveLocked = !!on;
+  document.body.classList.toggle('live-locked', liveLocked);
+  const pill = $('modePill');
+  if (pill && liveLocked) {
+    pill.textContent = 'LIVE LOCKED';
+    pill.className = 'pill warn';
+  }
+}
 
 function setStatus(msg, isError = false) {
   const el = $('status');
@@ -90,6 +104,10 @@ function parseVoice() {
 }
 
 function saveEntry() {
+  if (liveLocked) {
+    setStatus('LIVE発表中は測定データを変更できません。発表を終了してから編集してください。', true);
+    return;
+  }
   const validated = validateEntry($('name').value, $('score').value);
   if (!validated.ok) {
     setStatus(validated.error, true);
@@ -398,25 +416,54 @@ function bind() {
   $('demoBtn').addEventListener('click', loadDemo);
   $('resetBtn').addEventListener('click', resetAll);
 
+  const builderRoot = $('presentationBuilder');
+  if (builderRoot) {
+    createPresentationBuilder({
+      root: builderRoot,
+      onChange: (cfg) => {
+        presentationConfig = cfg;
+      }
+    });
+  }
+
   const awards = createAwardsController({
     root: $('awardsRoot'),
     getLiveEntries: () => entries,
-    isSampleLive: () => !!meta.isSample
+    isSampleLive: () => !!meta.isSample,
+    getPresentationConfig: () => presentationConfig || loadPresentationConfig(),
+    onLiveLockChange: (on) => {
+      setLiveUiLock(on);
+      if (!on) renderAll();
+    }
   });
 
   const openLiveAwards = () => {
-    if (awards.open({ test: false })) {
-      toast('表彰モードを開きました（開始時点の順位を固定）');
+    if (liveLocked) {
+      toast('LIVE発表中は構成・データを変更できません');
+    }
+    if (awards.open({ mode: 'live' })) {
+      toast('LIVE発表を開始（開始時点で順位を確定）');
     }
   };
-  const openTestAwards = () => {
-    if (awards.open({ test: true })) {
-      toast('テストデータで予行開始（本番の保存データはそのまま）');
+  const openDemoAwards = () => {
+    if (awards.open({ mode: 'demo', test: true })) {
+      toast('DEMO開始（架空30人・本番データは変更しません）');
+    }
+  };
+  const openRehearsal = () => {
+    if (awards.open({ mode: 'rehearsal' })) {
+      toast('REHEARSAL開始（実データ読取専用・書換えなし）');
     }
   };
   $('awardsOpenBtn').addEventListener('click', openLiveAwards);
   $('awardsOpenBtn2').addEventListener('click', openLiveAwards);
-  $('awardsTestBtn').addEventListener('click', openTestAwards);
+  $('awardsTestBtn').addEventListener('click', openDemoAwards);
+  $('awardsDemoBtn2')?.addEventListener('click', openDemoAwards);
+  $('awardsRehearsalBtn')?.addEventListener('click', openRehearsal);
+  $('awardsRehearsalBtn2')?.addEventListener('click', openRehearsal);
+  $('awardsVenueBtn')?.addEventListener('click', () => {
+    awards.openVenueWindow();
+  });
 }
 
 function registerSW() {

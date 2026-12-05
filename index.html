@@ -14,9 +14,10 @@
   <link rel="apple-touch-icon" href="icons/icon-192.png">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Syne:wght@600;700;800&family=Zen+Kaku+Gothic+New:wght@400;500;700&display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@1,500;1,600&family=Syne:wght@600;700;800&family=Zen+Kaku+Gothic+New:wght@400;500;700&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="css/app.css">
   <link rel="stylesheet" href="css/awards.css">
+  <link rel="stylesheet" href="css/presentation-builder.css">
 </head>
 <body>
   <div class="app">
@@ -73,9 +74,13 @@
         <h2>02 / RANKING</h2>
         <p class="hint">運営者用。氏名はすべて表示されます。同点は同順位。TOP5と下位3を確認してください。</p>
         <div class="btn-row">
-          <button type="button" class="btn primary" id="awardsOpenBtn">表彰モードを開く（16:9）</button>
-          <button type="button" class="btn secondary" id="awardsTestBtn">テストデータで予行（本番データは保持）</button>
+          <button type="button" class="btn primary" id="awardsOpenBtn">LIVE 発表を開始</button>
+          <button type="button" class="btn secondary" id="awardsTestBtn">DEMO で試す（架空30人・本番と分離）</button>
         </div>
+        <div class="btn-row">
+          <button type="button" class="btn secondary" id="awardsRehearsalBtn">REHEARSAL（実データ読取専用）</button>
+        </div>
+        <p class="hint">構成は PRESENT タブのビルダーで編集。LIVE は開始時に順位を固定。REHEARSAL は実データの読取専用です。</p>
         <div class="stats-grid" id="statsGrid"></div>
       </div>
       <div class="glass">
@@ -105,9 +110,49 @@
     </section>
 
     <section class="panel" id="panel-presentation" role="tabpanel" aria-labelledby="tab-presentation" hidden>
+      <div class="glass" id="presentationBuilder" data-presentation-builder>
+        <h2>04 / PRESENTATION BUILDER</h2>
+        <p class="hint">スライドの表示ON/OFF・並べ替え・詳細・オリジナル追加・プリセット。構成初期化でも測定データは消えません。</p>
+        <p class="pb-unapproved" role="note">※ OPENING / ENDING / WORST / 集計パネル等のデザインはプレビュー承認待ちです。</p>
+        <div class="pb-layout">
+          <div>
+            <h3 class="pb-h3">構成</h3>
+            <ul class="pb-list" data-pb-list></ul>
+            <div class="btn-row">
+              <button type="button" class="btn secondary" data-pb-add-image>＋ CUSTOM IMAGE</button>
+              <button type="button" class="btn secondary" data-pb-add-text>＋ CUSTOM TEXT</button>
+            </div>
+            <div class="btn-row">
+              <button type="button" class="btn primary" data-pb-save>構成を保存</button>
+              <button type="button" class="btn secondary" data-pb-reload>保存済みを読込</button>
+              <button type="button" class="btn secondary" data-pb-reset>初期構成に戻す</button>
+            </div>
+            <h3 class="pb-h3">プリセット</h3>
+            <label class="pb-field">プリセット
+              <select data-pb-preset-select></select>
+            </label>
+            <div class="btn-row">
+              <button type="button" class="btn secondary" data-pb-preset-apply>プリセットを適用</button>
+              <button type="button" class="btn secondary" data-pb-preset-save>現在の構成を名前付き保存</button>
+              <button type="button" class="btn secondary" data-pb-preset-delete>ユーザープリセット削除</button>
+            </div>
+            <p class="pb-status" data-pb-status aria-live="polite"></p>
+          </div>
+          <div>
+            <h3 class="pb-h3">発表順プレビュー</h3>
+            <div class="pb-preview" data-pb-preview></div>
+            <div class="btn-row" style="margin-top:1rem">
+              <button type="button" class="btn primary" id="awardsOpenBtn2">LIVE 発表を開始</button>
+              <button type="button" class="btn secondary" id="awardsDemoBtn2">DEMO で試す</button>
+              <button type="button" class="btn secondary" id="awardsRehearsalBtn2">REHEARSAL</button>
+              <button type="button" class="btn secondary" id="awardsVenueBtn">会場ビューを開く</button>
+            </div>
+          </div>
+        </div>
+      </div>
       <div class="glass">
-        <h2>04 / PRESENTATION</h2>
-        <p class="hint">16:9 の編集可能な PPTX を生成します。Keynote で開けます。下位3は数値のみ（氏名なし）。</p>
+        <h2>イベント情報（PPTX用・任意）</h2>
+        <p class="hint">16:9 の編集可能な PPTX を生成します。会場投影は Web発表を優先。</p>
         <label for="event">イベント名</label>
         <input id="event" value="PRYSM iO COLOR SCORE AWARDS">
         <label for="date">開催日</label>
@@ -119,10 +164,8 @@
         </select>
         <label class="check"><input type="checkbox" id="consent"> 上位5名の氏名公開について了承を確認済み</label>
         <div class="btn-row">
-          <button type="button" class="btn primary" id="awardsOpenBtn2">Web表彰モードを開く</button>
           <button type="button" class="btn secondary" id="exportBtn">PowerPoint を生成（任意・後日用）</button>
         </div>
-        <p class="hint">会場投影は Web表彰モード（承認済みビジュアル）を優先してください。PPTXは別途の補助手段です。</p>
       </div>
       <div class="glass">
         <h2>バックアップ（端末内／運営者用）</h2>
@@ -151,30 +194,7 @@
 
   <!-- Awards venue overlay: visual from reference/PRYSM_Awards_v2.html -->
   <div class="awards-root" id="awardsRoot" aria-hidden="true">
-    <div class="awards-chrome" id="awardsChrome">
-      <div class="sample-banner" data-awards-sample hidden>TEST / SAMPLE DATA — 本番の測定データは変更していません</div>
-      <div class="btn-row">
-        <button type="button" class="primary" data-awards-next>① 第5位を発表 ▶</button>
-        <button type="button" data-awards-back>戻る</button>
-        <button type="button" data-awards-reset>最初から</button>
-        <button type="button" data-awards-anon>下位3のみ表示</button>
-        <button type="button" data-awards-full>全画面</button>
-        <button type="button" data-awards-venue>会場ビュー（操作UI隠す）</button>
-        <button type="button" data-awards-close>閉じる</button>
-      </div>
-      <label class="check"><input type="checkbox" data-awards-include-low> 開始時に下位3を先に発表（TOP5とは独立調整）</label>
-      <details class="awards-led-debug-panel" data-awards-led-debug-panel>
-        <summary>LEDデバッグ（通常はオフ・会場非表示）</summary>
-        <label class="check"><input type="checkbox" data-awards-led-debug> 番号・中心マークを表示</label>
-        <div class="btn-row" data-awards-led-debug-tools hidden>
-          <button type="button" data-awards-lamps-all>全点灯</button>
-          <button type="button" data-awards-lamps-off>全消灯</button>
-          <button type="button" data-awards-lamps-score>スコア通り</button>
-        </div>
-      </details>
-      <div class="awards-status" data-awards-status aria-live="polite"></div>
-    </div>
-    <div class="awards-stage-wrap">
+    <div class="awards-stage-wrap" data-awards-fs-target>
       <main class="awards-stage" tabindex="0" aria-label="表彰ステージ">
         <img class="awards-bg" src="assets/awards/background.png" alt="" width="1672" height="941" draggable="false">
         <!-- SVG lamps injected by js/awards.js -->
@@ -183,12 +203,104 @@
         <div class="name reveal" id="awardsName"></div>
         <div class="platinum reveal" id="awardsPlatinum">✧ PLATINUM ✧</div>
         <div id="awardsFx"><div class="sweep"></div></div>
-        <div class="reveal anonymous" id="awardsAnon" aria-label="本日の下位3スコア（氏名非公開）">
-          <div>本日の下位3スコア</div>
-          <strong id="awardsAnonScores"></strong>
-          <small>氏名非公開</small>
+        <div class="reveal anonymous" id="awardsAnon" aria-label="WORST scores (anonymous, no names)">
+          <div class="worst-solo" id="awardsWorstSolo" hidden>
+            <p class="worst-label" id="awardsWorstLabel">WORST 1</p>
+            <p class="worst-score" id="awardsWorstScore" aria-live="polite"></p>
+          </div>
+          <div class="worst-lineup" id="awardsWorstLineup" hidden>
+            <p class="worst-lineup-kicker">COLOR SCORE</p>
+            <ul class="worst-lineup-list" aria-live="polite">
+              <li data-worst-row="1"><span class="worst-tag">WORST 1</span><span class="worst-num" data-worst-num="1"></span></li>
+              <li data-worst-row="2"><span class="worst-tag">WORST 2</span><span class="worst-num" data-worst-num="2"></span></li>
+              <li data-worst-row="3"><span class="worst-tag">WORST 3</span><span class="worst-num" data-worst-num="3"></span></li>
+            </ul>
+          </div>
+          <p class="anon-note" id="awardsAnonNote">氏名は発表しません</p>
+        </div>
+        <!-- OPENING / ENDING cinematic stage (angled art + per-LED masks) -->
+        <div class="oe-stage" id="awardsOeStage" hidden>
+          <img class="oe-base" id="awardsOeBase" alt="" draggable="false" decoding="async">
+          <div class="oe-leds" id="awardsOeLeds" aria-hidden="true"></div>
+          <div class="oe-glow" aria-hidden="true"></div>
+          <div class="oe-sweep" aria-hidden="true"></div>
+          <div class="oe-type" id="awardsOeType">
+            <p class="oe-brand" id="awardsOeBrand" hidden></p>
+            <p class="oe-title" id="awardsOeTitle" hidden></p>
+            <p class="oe-thanks" id="awardsOeThanks" hidden></p>
+            <p class="oe-date" id="awardsOeDate" hidden></p>
+          </div>
+          <div class="oe-veil" id="awardsOeVeil" aria-hidden="true"></div>
+        </div>
+        <!-- Legacy title card kept for compatibility (unused by new OE visual) -->
+        <div class="title-card reveal" id="awardsTitleCard" hidden>
+          <p class="title-main" id="awardsTitleMain"></p>
+          <p class="title-sub" id="awardsTitleSub"></p>
+          <p class="title-thanks" id="awardsTitleThanks" hidden></p>
+          <p class="title-meta" id="awardsTitleEvent" hidden></p>
+          <p class="title-meta" id="awardsTitleDate" hidden></p>
+          <p class="title-meta" id="awardsTitleOrg" hidden></p>
+        </div>
+        <div class="stats-panel reveal" id="awardsStats" hidden>
+          <p class="stats-title" id="awardsStatsTitle">OVERVIEW</p>
+          <ul class="stats-list" id="awardsStatsList"></ul>
+          <div class="stats-extra" id="awardsStatsExtra"></div>
+          <p class="title-preview-note">デザイン未承認プレビュー</p>
+        </div>
+        <div class="winners-panel reveal" id="awardsWinners" hidden>
+          <p class="winners-title">WINNERS</p>
+          <p class="winners-empty" id="awardsWinnersEmpty" hidden>BEST が無効、または受賞者がいません</p>
+          <ul class="winners-list" id="awardsWinnersList"></ul>
+          <p class="title-preview-note">デザイン未承認プレビュー</p>
+        </div>
+        <div class="dist-panel reveal" id="awardsDist" hidden>
+          <p class="dist-title">COLOR DISTRIBUTION</p>
+          <ul class="dist-bars" id="awardsDistBars"></ul>
+          <p class="dist-platinum" id="awardsDistPlatinum" hidden></p>
+          <p class="dist-note" id="awardsDistNote" hidden></p>
+          <p class="title-preview-note">デザイン未承認プレビュー</p>
+        </div>
+        <div class="custom-image-panel reveal" id="awardsCustomImage" hidden>
+          <img id="awardsCustomImageEl" alt="" draggable="false">
+          <p class="title-preview-note">デザイン未承認プレビュー</p>
+        </div>
+        <div class="custom-text-panel reveal" id="awardsCustomText" hidden>
+          <p class="custom-text-title" id="awardsCustomTextTitle" hidden></p>
+          <p class="custom-text-sub" id="awardsCustomTextSub" hidden></p>
+          <p class="custom-text-body" id="awardsCustomTextBody" hidden></p>
+          <p class="title-preview-note">デザイン未承認プレビュー</p>
         </div>
       </main>
+
+      <button type="button" class="awards-menu-fab" data-awards-menu aria-label="操作パネルを表示">操作</button>
+
+      <div class="awards-chrome" id="awardsChrome" data-awards-chrome>
+        <div class="mode-banner" data-awards-mode hidden>LIVE MODE</div>
+        <div class="sample-banner" data-awards-sample hidden>TEST / SAMPLE DATA — 本番の測定データは変更していません</div>
+        <div class="btn-row">
+          <button type="button" data-awards-back>戻る</button>
+          <button type="button" class="primary" data-awards-next>① 第5位を発表 ▶</button>
+          <button type="button" data-awards-full title="全画面">全画面</button>
+          <button type="button" data-awards-close>表彰終了</button>
+        </div>
+        <div class="btn-row">
+          <button type="button" data-awards-reset>最初から</button>
+          <button type="button" data-awards-anon>WORSTのみ</button>
+          <button type="button" data-awards-venue-window>会場ビュー</button>
+          <button type="button" data-awards-venue>操作を隠す</button>
+        </div>
+        <label class="check"><input type="checkbox" data-awards-include-low checked> 開始時に WORST（下位3・氏名なし）を先に発表</label>
+        <details class="awards-led-debug-panel" data-awards-led-debug-panel>
+          <summary>LEDデバッグ（通常はオフ）</summary>
+          <label class="check"><input type="checkbox" data-awards-led-debug> 番号・中心マークを表示</label>
+          <div class="btn-row" data-awards-led-debug-tools hidden>
+            <button type="button" data-awards-lamps-all>全点灯</button>
+            <button type="button" data-awards-lamps-off>全消灯</button>
+            <button type="button" data-awards-lamps-score>スコア通り</button>
+          </div>
+        </details>
+        <div class="awards-status" data-awards-status aria-live="polite"></div>
+      </div>
     </div>
   </div>
 
